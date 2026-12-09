@@ -1,1276 +1,785 @@
 <!DOCTYPE html>
-<html lang="ja" class="dark">
+<html lang="ja">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="FXカレンダー">
-    <meta name="theme-color" content="#0f172a">
-    <title>FXトレード成績カレンダー</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>FX 成績カレンダー</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; padding: 10px;
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Meiryo", sans-serif;
+    background: #0f172a; color: #f8fafc;
+  }
+  .card {
+    background: #1e293b; border: 1px solid #334155;
+    border-radius: 12px; padding: 12px; margin-bottom: 10px;
+  }
+  .header-row {
+    display: flex; justify-content: space-between; align-items: center; gap: 6px;
+  }
+  .month-nav {
+    display: flex; align-items: center; gap: 8px;
+  }
+  .nav-btn {
+    width: 34px; height: 34px; background: #334155; color: #fff;
+    border: none; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer;
+  }
+  .month-title { font-size: 17px; font-weight: bold; min-width: 96px; text-align: center; }
+  .basis-select {
+    height: 34px; padding: 0 8px; background: #0f172a; color: #f8fafc;
+    border: 1px solid #475569; border-radius: 8px; font-size: 12px;
+  }
+  .summary-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px;
+  }
+  .sum-box {
+    background: #0f172a; border: 1px solid #334155; border-radius: 8px;
+    padding: 8px 6px; text-align: center;
+  }
+  .sum-lbl { font-size: 11px; color: #94a3b8; margin-bottom: 2px; }
+  .sum-val { font-size: 15px; font-weight: bold; }
+  .plus { color: #38bdf8; }
+  .minus { color: #f87171; }
+  .cal-grid {
+    display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 8px;
+  }
+  .dow {
+    text-align: center; font-size: 11px; color: #94a3b8; padding-bottom: 4px;
+  }
+  .dow.sun { color: #f87171; }
+  .dow.sat { color: #60a5fa; }
+  .day-cell {
+    min-height: 56px; background: #0f172a; border: 1px solid #334155;
+    border-radius: 8px; padding: 4px 3px; cursor: pointer;
+    display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .day-cell.empty { background: transparent; border-color: transparent; cursor: default; }
+  .day-cell.selected { border: 2px solid #3b82f6; background: #172554; }
+  .day-cell.today .day-num {
+    background: #2563eb; color: #fff; border-radius: 50%;
+    width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center;
+  }
+  .day-num { font-size: 11px; color: #cbd5e1; }
+  .day-pnl { font-size: 10px; font-weight: bold; text-align: right; line-height: 1.2; word-break: break-all; }
+  .day-pips { font-size: 9px; color: #94a3b8; text-align: right; }
 
-    <!-- PWA用SVGアイコン (データURI) -->
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%233b82f6'/%3E%3Cstop offset='100%25' stop-color='%234f46e5'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100' height='100' rx='22' fill='url(%23g)'/%3E%3Cpath d='M22 68 L40 48 L55 58 L78 30' fill='none' stroke='white' stroke-width='8' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M62 30 H78 V46' fill='none' stroke='white' stroke-width='8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-    <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%233b82f6'/%3E%3Cstop offset='100%25' stop-color='%234f46e5'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100' height='100' fill='url(%23g)'/%3E%3Cpath d='M22 68 L40 48 L55 58 L78 30' fill='none' stroke='white' stroke-width='8' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M62 30 H78 V46' fill='none' stroke='white' stroke-width='8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  .sec-title {
+    font-size: 14px; font-weight: bold; color: #e2e8f0;
+    margin: 0 0 10px 0; display: flex; justify-content: space-between; align-items: center;
+  }
+  .sub-box {
+    background: #0f172a; border: 1px solid #334155;
+    border-radius: 10px; padding: 10px; margin-bottom: 10px;
+  }
+  .sub-box-title {
+    font-size: 12px; font-weight: bold; color: #93c5fd; margin-bottom: 8px;
+  }
+  .sub-box-title.exit { color: #fcd34d; }
+  .row { display: flex; gap: 8px; margin-bottom: 8px; }
+  .col { flex: 1; min-width: 0; }
+  label { display: block; font-size: 11px; color: #94a3b8; margin-bottom: 3px; }
+  input, select, textarea {
+    width: 100%; height: 38px; padding: 0 8px;
+    background: #1e293b; color: #f8fafc;
+    border: 1px solid #475569; border-radius: 8px; font-size: 14px;
+  }
+  textarea { height: 56px; padding: 8px; resize: vertical; }
+  .seg-group { display: flex; gap: 6px; }
+  .seg-btn {
+    flex: 1; height: 38px; background: #1e293b; color: #94a3b8;
+    border: 1px solid #475569; border-radius: 8px; font-weight: bold; font-size: 13px; cursor: pointer;
+  }
+  .seg-btn.active-buy { background: #2563eb; color: #fff; border-color: #3b82f6; }
+  .seg-btn.active-sell { background: #dc2626; color: #fff; border-color: #ef4444; }
+  .seg-btn.active-status { background: #0284c7; color: #fff; border-color: #38bdf8; }
+  .lot-presets { display: flex; gap: 4px; margin-top: 4px; }
+  .preset-btn {
+    flex: 1; height: 26px; background: #334155; color: #e2e8f0;
+    border: none; border-radius: 6px; font-size: 11px; cursor: pointer;
+  }
 
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts: Inter & Noto Sans JP -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <!-- Font Awesome -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  /* 画像貼り付けエリア（エントリー・決済それぞれ専用） */
+  .img-slot {
+    margin-top: 8px; padding: 8px;
+    background: #1e293b; border: 1px dashed #475569; border-radius: 8px;
+  }
+  .img-slot-head {
+    display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 6px;
+  }
+  .img-slot-label { font-size: 11px; color: #cbd5e1; font-weight: bold; }
+  .img-actions { display: flex; gap: 6px; }
+  .mini-btn {
+    height: 28px; padding: 0 8px; font-size: 11px; font-weight: bold;
+    background: #334155; color: #f8fafc; border: none; border-radius: 6px; cursor: pointer;
+  }
+  .mini-btn.del { background: #7f1d1d; color: #fecaca; }
+  .paste-box {
+    width: 100%; min-height: 36px; padding: 6px 8px;
+    background: #0f172a; border: 1px solid #334155; border-radius: 6px;
+    font-size: 11px; color: #94a3b8; text-align: center; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .paste-box:focus { outline: none; border-color: #3b82f6; color: #e2e8f0; }
+  .img-preview {
+    width: 100%; max-height: 180px; object-fit: contain;
+    margin-top: 6px; border-radius: 6px; border: 1px solid #475569;
+    background: #000; display: none; cursor: zoom-in;
+  }
 
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'Noto Sans JP', 'sans-serif'],
-                    },
-                    colors: {
-                        slate: {
-                            850: '#151e32',
-                            900: '#0f172a',
-                            950: '#090d16',
-                        }
-                    }
-                }
-            }
-        }
-    </script>
+  .save-btn {
+    width: 100%; height: 44px; background: #16a34a; color: #fff;
+    border: none; border-radius: 10px; font-size: 15px; font-weight: bold; cursor: pointer;
+  }
+  .cancel-btn {
+    width: 100%; height: 36px; background: #475569; color: #fff;
+    border: none; border-radius: 8px; font-size: 13px; margin-top: 6px; cursor: pointer; display: none;
+  }
 
-    <style>
-        *, *::before, *::after { box-sizing: border-box; }
-        html, body {
-            overflow-x: hidden !important;
-            width: 100%;
-            max-width: 100vw;
-            position: relative;
-            touch-action: pan-y;
-            overscroll-behavior-x: none;
-            margin: 0;
-            padding: 0;
-            -webkit-text-size-adjust: 100%;
-        }
-        input, select, textarea, button { max-width: 100%; min-width: 0; }
-        input[type="datetime-local"],
-        input[type="date"],
-        input[type="time"],
-        input[type="number"] {
-            display: block;
-            width: 100%;
-            min-width: 0;
-            max-width: 100%;
-            -webkit-appearance: none;
-            appearance: none;
-        }
-        @media screen and (max-width: 640px) {
-            input, select, textarea { font-size: 16px !important; }
-            header select { font-size: 12px !important; }
-        }
-        .safe-top { padding-top: env(safe-area-inset-top, 0px); }
-        .safe-bottom { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 5rem); }
-        @media (min-width: 640px) { .safe-bottom { padding-bottom: 2rem; } }
-        .fixed-bottom-bar { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.75rem); }
-        .calendar-7-grid {
-            display: grid;
-            grid-template-columns: repeat(7, minmax(0, 1fr));
-            width: 100%;
-            max-width: 100%;
-        }
-        .tabular-nums { font-variant-numeric: tabular-nums; }
-    </style>
+  .trade-item {
+    background: #0f172a; border: 1px solid #334155; border-radius: 10px;
+    padding: 10px; margin-bottom: 8px;
+  }
+  .trade-top {
+    display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;
+  }
+  .badge {
+    display: inline-block; padding: 2px 6px; border-radius: 5px;
+    font-size: 11px; font-weight: bold; margin-right: 4px;
+  }
+  .badge-buy { background: #1d4ed8; color: #fff; }
+  .badge-sell { background: #b91c1c; color: #fff; }
+  .badge-open { background: #b45309; color: #fff; }
+  .trade-meta { font-size: 12px; color: #cbd5e1; line-height: 1.5; }
+  .trade-imgs {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 8px;
+  }
+  .trade-img-card {
+    background: #1e293b; border: 1px solid #334155; border-radius: 6px; padding: 4px;
+  }
+  .trade-img-cap { font-size: 10px; color: #94a3b8; margin-bottom: 3px; text-align: center; }
+  .trade-img-card img {
+    width: 100%; height: 96px; object-fit: cover; border-radius: 4px; cursor: zoom-in; display: block;
+  }
+  .item-btns { display: flex; gap: 6px; margin-top: 8px; justify-content: flex-end; }
+
+  #img-modal {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.88);
+    display: none; align-items: center; justify-content: center; z-index: 9999; padding: 12px;
+  }
+  #img-modal img { max-width: 100%; max-height: 92vh; border-radius: 8px; }
+</style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen w-full max-w-[100vw] overflow-x-hidden flex flex-col font-sans antialiased selection:bg-blue-500/30 selection:text-blue-200 pb-20 sm:pb-6">
+<body>
 
-    <!-- トースト通知コンテナ -->
-    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-[90vw]"></div>
+<div class="card">
+  <div class="header-row">
+    <div class="month-nav">
+      <button class="nav-btn" onclick="changeMonth(-1)">‹</button>
+      <div class="month-title" id="month-label">2026年12月</div>
+      <button class="nav-btn" onclick="changeMonth(1)">›</button>
+    </div>
+    <select id="basis-mode" class="basis-select" onchange="renderAll()">
+      <option value="exit">決済日基準</option>
+      <option value="entry">エントリー日基準</option>
+    </select>
+  </div>
 
-    <!-- ヘッダーナビゲーション -->
-    <header class="bg-slate-900/90 backdrop-blur-md border-b border-slate-800 sticky top-0 z-30 w-full max-w-full overflow-hidden">
-        <div class="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-1.5 min-w-0">
-            <div class="flex items-center gap-2 shrink-0">
-                <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-blue-500/20 shrink-0">
-                    <i class="fa-solid fa-chart-line text-white text-sm sm:text-base"></i>
-                </div>
-                <h1 class="text-sm sm:text-lg font-bold tracking-tight text-white whitespace-nowrap">
-                    FX<span class="hidden xs:inline"> </span>カレンダー
-                </h1>
-            </div>
+  <div class="summary-grid">
+    <div class="sum-box">
+      <div class="sum-lbl">月間損益</div>
+      <div class="sum-val" id="sum-pnl">0円</div>
+    </div>
+    <div class="sum-box">
+      <div class="sum-lbl">獲得pips</div>
+      <div class="sum-val" id="sum-pips">0.0</div>
+    </div>
+    <div class="sum-box">
+      <div class="sum-lbl">勝率 (勝/戦)</div>
+      <div class="sum-val" id="sum-win">0% (0/0)</div>
+    </div>
+  </div>
 
-            <div class="flex items-center gap-1.5 min-w-0 max-w-[62%] sm:max-w-none">
-                <div class="relative min-w-0 flex-1 sm:flex-initial">
-                    <select id="pair-filter" aria-label="通貨ペアフィルター" class="w-full max-w-[96px] sm:max-w-none bg-slate-800 border border-slate-700 text-slate-200 text-xs sm:text-sm rounded-xl pl-2 pr-5 sm:pl-3 sm:pr-7 py-1.5 sm:py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 appearance-none cursor-pointer truncate">
-                        <option value="ALL">全ペア</option>
-                        <option value="USD/JPY">USD/JPY</option>
-                        <option value="EUR/GBP">EUR/GBP</option>
-                        <option value="EUR/JPY">EUR/JPY</option>
-                        <option value="EUR/USD">EUR/USD</option>
-                        <option value="GBP/JPY">GBP/JPY</option>
-                        <option value="GBP/USD">GBP/USD</option>
-                        <option value="AUD/JPY">AUD/JPY</option>
-                        <option value="AUD/USD">AUD/USD</option>
-                        <option value="EUR/AUD">EUR/AUD</option>
-                        <option value="GBP/AUD">GBP/AUD</option>
-                    </select>
-                    <i class="fa-solid fa-chevron-down text-slate-400 text-[9px] sm:text-[10px] absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-                </div>
+  <div class="cal-grid">
+    <div class="dow sun">日</div><div class="dow">月</div><div class="dow">火</div>
+    <div class="dow">水</div><div class="dow">木</div><div class="dow">金</div><div class="dow sat">土</div>
+  </div>
+  <div class="cal-grid" id="cal-days"></div>
+</div>
 
-                <div class="relative min-w-0 flex-1 sm:flex-initial">
-                    <select id="date-basis-filter" aria-label="集計基準" class="w-full max-w-[92px] sm:max-w-none bg-slate-800 border border-slate-700 text-slate-200 text-xs sm:text-sm rounded-xl pl-2 pr-5 sm:pl-3 sm:pr-7 py-1.5 sm:py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 appearance-none cursor-pointer truncate">
-                        <option value="exit">決済日</option>
-                        <option value="entry">開始日</option>
-                    </select>
-                    <i class="fa-solid fa-chevron-down text-slate-400 text-[9px] sm:text-[10px] absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-                </div>
-            </div>
-        </div>
-    </header>
+<div class="card">
+  <div class="sec-title">
+    <span id="form-title">📝 トレード記録（2026-12-09）</span>
+  </div>
 
-    <!-- メインコンテンツ -->
-    <main class="flex-1 max-w-7xl w-full mx-auto px-2.5 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6 overflow-x-hidden">
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 items-stretch w-full min-w-0">
-            <div class="lg:col-span-4 bg-slate-900 border border-slate-800 rounded-2xl p-3 sm:p-4 flex flex-col justify-between min-w-0">
-                <div class="flex items-center justify-between mb-1.5">
-                    <span class="text-xs font-medium text-slate-400">表示月</span>
-                    <button type="button" onclick="goToToday()" class="text-xs font-medium text-blue-400 hover:text-blue-300 bg-blue-500/10 px-2.5 py-1 rounded-lg transition active:scale-95">
-                        今月へ戻る
-                    </button>
-                </div>
-                <div class="flex items-center justify-between gap-2">
-                    <button type="button" onclick="changeMonth(-1)" aria-label="前月" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 flex items-center justify-center text-slate-300 transition active:scale-95 shrink-0">
-                        <i class="fa-solid fa-chevron-left"></i>
-                    </button>
-                    <h2 id="current-month-label" class="text-lg sm:text-2xl font-bold text-white tracking-tight tabular-nums truncate text-center">
-                        2026年 12月
-                    </h2>
-                    <button type="button" onclick="changeMonth(1)" aria-label="次月" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 flex items-center justify-center text-slate-300 transition active:scale-95 shrink-0">
-                        <i class="fa-solid fa-chevron-right"></i>
-                    </button>
-                </div>
-            </div>
+  <div class="row">
+    <div class="col">
+      <label>通貨ペア</label>
+      <select id="pair" onchange="onPairOrPriceChange()">
+        <option value="USD/JPY">USD/JPY</option>
+        <option value="EUR/GBP">EUR/GBP</option>
+        <option value="EUR/JPY">EUR/JPY</option>
+        <option value="EUR/USD">EUR/USD</option>
+        <option value="GBP/JPY">GBP/JPY</option>
+        <option value="GBP/USD">GBP/USD</option>
+        <option value="AUD/JPY">AUD/JPY</option>
+        <option value="AUD/USD">AUD/USD</option>
+        <option value="EUR/AUD">EUR/AUD</option>
+        <option value="GBP/AUD">GBP/AUD</option>
+      </select>
+    </div>
+    <div class="col">
+      <label>売買</label>
+      <div class="seg-group">
+        <button type="button" id="btn-buy" class="seg-btn active-buy" onclick="setSide('BUY')">買い</button>
+        <button type="button" id="btn-sell" class="seg-btn" onclick="setSide('SELL')">売り</button>
+      </div>
+    </div>
+  </div>
 
-            <div class="lg:col-span-8 grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-4 min-w-0">
-                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 sm:p-4 flex flex-col justify-between min-w-0">
-                    <div class="flex items-center justify-between text-slate-400 text-xs font-medium">
-                        <span class="truncate">月間損益 (円)</span>
-                        <i class="fa-solid fa-yen-sign text-slate-500 shrink-0 ml-1"></i>
-                    </div>
-                    <div id="summary-pnl-yen" class="text-base sm:text-xl font-bold tabular-nums mt-1.5 text-slate-100 truncate">
-                        ¥0
-                    </div>
-                </div>
+  <div class="row">
+    <div class="col">
+      <label>取引数量（通貨）</label>
+      <input type="number" id="units" value="10000" inputmode="numeric" oninput="recalcPnl()">
+      <div class="lot-presets">
+        <button type="button" class="preset-btn" onclick="setUnits(1000)">1千</button>
+        <button type="button" class="preset-btn" onclick="setUnits(10000)">1万</button>
+        <button type="button" class="preset-btn" onclick="setUnits(100000)">10万</button>
+      </div>
+    </div>
+    <div class="col">
+      <label>ステータス</label>
+      <div class="seg-group">
+        <button type="button" id="btn-closed" class="seg-btn active-status" onclick="setStatus('CLOSED')">決済済</button>
+        <button type="button" id="btn-open" class="seg-btn" onclick="setStatus('OPEN')">保有中</button>
+      </div>
+    </div>
+  </div>
 
-                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 sm:p-4 flex flex-col justify-between min-w-0">
-                    <div class="flex items-center justify-between text-slate-400 text-xs font-medium">
-                        <span class="truncate">獲得 pips</span>
-                        <i class="fa-solid fa-arrow-trend-up text-slate-500 shrink-0 ml-1"></i>
-                    </div>
-                    <div id="summary-pnl-pips" class="text-base sm:text-xl font-bold tabular-nums mt-1.5 text-slate-100 truncate">
-                        0.0 pips
-                    </div>
-                </div>
-
-                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 sm:p-4 flex flex-col justify-between min-w-0">
-                    <div class="flex items-center justify-between text-slate-400 text-xs font-medium">
-                        <span class="truncate">勝率</span>
-                        <i class="fa-solid fa-bullseye text-slate-500 shrink-0 ml-1"></i>
-                    </div>
-                    <div class="mt-1.5 flex items-baseline gap-1 min-w-0">
-                        <span id="summary-winrate" class="text-base sm:text-xl font-bold tabular-nums text-white shrink-0">0%</span>
-                        <span id="summary-winloss" class="text-[11px] text-slate-400 tabular-nums truncate">(0勝 0敗)</span>
-                    </div>
-                </div>
-
-                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 sm:p-4 flex flex-col justify-between min-w-0">
-                    <div class="flex items-center justify-between text-slate-400 text-xs font-medium">
-                        <span class="truncate">トレード回数</span>
-                        <i class="fa-solid fa-layer-group text-slate-500 shrink-0 ml-1"></i>
-                    </div>
-                    <div class="mt-1.5 flex items-baseline gap-1 min-w-0">
-                        <span id="summary-count" class="text-base sm:text-xl font-bold tabular-nums text-white shrink-0">0回</span>
-                        <span id="summary-days" class="text-[11px] text-slate-400 tabular-nums truncate">(稼働 0日)</span>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-xl w-full max-w-full">
-            <div class="calendar-7-grid bg-slate-850 border-b border-slate-800 text-center py-2 text-xs font-semibold">
-                <div class="text-rose-400">日</div>
-                <div class="text-slate-400">月</div>
-                <div class="text-slate-400">火</div>
-                <div class="text-slate-400">水</div>
-                <div class="text-slate-400">木</div>
-                <div class="text-slate-400">金</div>
-                <div class="text-sky-400">土</div>
-            </div>
-            <div id="calendar-grid" class="calendar-7-grid divide-x divide-y divide-slate-800/80 bg-slate-900"></div>
-        </div>
-
-        <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 px-1">
-            <div class="flex flex-wrap items-center gap-3 sm:gap-4">
-                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> プラス</span>
-                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span> マイナス</span>
-                <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-400"></span> 保有中</span>
-                <span class="flex items-center gap-1.5"><i class="fa-regular fa-image text-blue-400"></i> 画像あり</span>
-            </div>
-            <p class="hidden sm:block">※ 日付をタップしてトレードの記録・編集・画像追加ができます。</p>
-        </div>
-    </main>
-
-    <!-- スマホ用下部固定「＋ トレードを記録」バー -->
-    <div class="fixed bottom-0 left-0 right-0 z-30 sm:hidden bg-gradient-to-t from-slate-950 via-slate-950/95 to-transparent pt-3 px-4 fixed-bottom-bar pointer-events-none">
-        <button type="button" onclick="openTodayModal()" class="pointer-events-auto w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold py-3.5 px-5 rounded-2xl shadow-xl shadow-blue-600/30 flex items-center justify-center gap-2 active:scale-[0.98] transition text-base">
-            <i class="fa-solid fa-plus"></i> トレードを記録
-        </button>
+  <!-- エントリーブロック -->
+  <div class="sub-box">
+    <div class="sub-box-title">📥 エントリー</div>
+    <div class="row">
+      <div class="col">
+        <label>エントリー日</label>
+        <input type="date" id="entry-date">
+      </div>
+      <div class="col">
+        <label>時刻</label>
+        <input type="time" id="entry-time">
+      </div>
+    </div>
+    <div class="row" style="margin-bottom:0;">
+      <div class="col">
+        <label>約定価格</label>
+        <input type="number" step="any" id="entry-price" placeholder="例: 160.055" inputmode="decimal" oninput="recalcPnl()">
+      </div>
     </div>
 
-    <!-- 日別トレード詳細 & 入力モーダル -->
-    <div id="trade-modal" class="fixed inset-0 z-40 hidden items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/85 backdrop-blur-sm overflow-hidden">
-        <div class="bg-slate-900 border-t sm:border border-slate-700/80 rounded-t-3xl sm:rounded-2xl w-full max-w-4xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
-            
-            <div class="sm:hidden w-full flex justify-center pt-2.5 pb-1 bg-slate-850 shrink-0" onclick="closeModal()">
-                <div class="w-10 h-1.5 rounded-full bg-slate-700"></div>
-            </div>
-
-            <div class="px-4 sm:px-5 py-3 sm:py-3.5 bg-slate-850 border-b border-slate-800 flex items-center justify-between shrink-0 gap-2">
-                <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-8 h-8 rounded-lg bg-blue-500/20 text-blue-400 flex items-center justify-center shrink-0">
-                        <i class="fa-regular fa-calendar-check"></i>
-                    </div>
-                    <div class="min-w-0">
-                        <h3 id="modal-date-title" class="text-base sm:text-lg font-bold text-white tabular-nums truncate">2026年12月6日 (日)</h3>
-                        <p id="modal-date-summary" class="text-xs text-slate-400 truncate">関連トレード記録: 0件</p>
-                    </div>
-                </div>
-                <button type="button" onclick="closeModal()" aria-label="閉じる" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center transition shrink-0">
-                    <i class="fa-solid fa-xmark text-lg"></i>
-                </button>
-            </div>
-
-            <div class="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6">
-                
-                <!-- 左カラム: その日のトレード一覧 -->
-                <div class="lg:col-span-5 flex flex-col gap-3 min-w-0">
-                    <div class="flex items-center justify-between">
-                        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400">記録済み一覧</h4>
-                        <button type="button" onclick="resetForm()" class="text-xs text-blue-400 hover:text-blue-300 flex items-center gap-1 py-1 px-2 rounded-lg bg-blue-500/10">
-                            <i class="fa-solid fa-plus"></i> 新規入力へ
-                        </button>
-                    </div>
-                    <div id="daily-trade-list" class="space-y-3 max-h-[260px] lg:max-h-[560px] overflow-y-auto overflow-x-hidden pr-0.5"></div>
-                </div>
-
-                <!-- 右カラム: トレード追加・編集フォーム -->
-                <div class="lg:col-span-7 bg-slate-850/60 border border-slate-800 rounded-2xl p-3.5 sm:p-5 min-w-0">
-                    <div class="flex items-center justify-between mb-4 pb-2 border-b border-slate-800">
-                        <h4 id="form-mode-title" class="text-sm font-bold text-white flex items-center gap-2">
-                            <i class="fa-solid fa-pen-to-square text-blue-400"></i> 新規トレードを記録
-                        </h4>
-                        <span id="editing-badge" class="hidden text-[11px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">編集モード</span>
-                    </div>
-
-                    <form id="trade-form" onsubmit="saveTrade(event)" class="space-y-4 w-full min-w-0">
-                        <input type="hidden" id="trade-id">
-
-                        <!-- 1. 通貨ペア -->
-                        <div class="min-w-0">
-                            <label class="block text-xs font-medium text-slate-300 mb-1.5">
-                                通貨ペア <span class="text-rose-400">*</span>
-                            </label>
-                            <div id="pair-grid" class="grid grid-cols-2 gap-2"></div>
-                        </div>
-
-                        <!-- 2. ポジション -->
-                        <div class="min-w-0">
-                            <label class="block text-xs font-medium text-slate-300 mb-1.5">
-                                ポジション <span class="text-rose-400">*</span>
-                            </label>
-                            <div class="grid grid-cols-2 gap-2.5">
-                                <label class="cursor-pointer min-w-0">
-                                    <input type="radio" name="position" value="買い" checked class="peer sr-only">
-                                    <div class="py-3 px-3 rounded-xl border border-slate-700 bg-slate-900 text-center text-sm font-bold text-slate-400 peer-checked:bg-emerald-500/15 peer-checked:border-emerald-500 peer-checked:text-emerald-400 transition flex items-center justify-center gap-1.5">
-                                        <i class="fa-solid fa-arrow-trend-up"></i> 買い (Long)
-                                    </div>
-                                </label>
-                                <label class="cursor-pointer min-w-0">
-                                    <input type="radio" name="position" value="売り" class="peer sr-only">
-                                    <div class="py-3 px-3 rounded-xl border border-slate-700 bg-slate-900 text-center text-sm font-bold text-slate-400 peer-checked:bg-rose-500/15 peer-checked:border-rose-500 peer-checked:text-rose-400 transition flex items-center justify-center gap-1.5">
-                                        <i class="fa-solid fa-arrow-trend-down"></i> 売り (Short)
-                                    </div>
-                                </label>
-                            </div>
-                        </div>
-
-                        <!-- 3. 取引数量 -->
-                        <div class="bg-slate-900/60 p-3 rounded-xl border border-slate-800 space-y-2 min-w-0">
-                            <div class="flex items-center justify-between gap-2">
-                                <label for="input-units" class="block text-xs font-medium text-slate-300 truncate">
-                                    取引数量 <span class="text-slate-500 text-[11px]">(1万 = 10000)</span>
-                                </label>
-                                <div class="flex items-center gap-1.5 shrink-0">
-                                    <button type="button" onclick="setUnits(1000)" class="text-xs px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition active:scale-95">1千</button>
-                                    <button type="button" onclick="setUnits(10000)" class="text-xs px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition active:scale-95">1万</button>
-                                    <button type="button" onclick="setUnits(100000)" class="text-xs px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition active:scale-95">10万</button>
-                                </div>
-                            </div>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-center min-w-0">
-                                <div class="relative min-w-0">
-                                    <input type="number" id="input-units" inputmode="numeric" step="100" value="10000" placeholder="10000" oninput="autoCalculatePnL()" class="w-full bg-slate-900 border border-slate-700 rounded-xl pl-3.5 pr-12 py-2.5 text-base text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500">
-                                    <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none">通貨</span>
-                                </div>
-                                <div id="jpy-rate-wrapper" class="hidden relative min-w-0">
-                                    <input type="number" id="input-jpy-rate" inputmode="decimal" step="0.01" value="150.00" placeholder="対円レート" oninput="this.dataset.userModified='true'; autoCalculatePnL();" class="w-full bg-slate-900 border border-slate-700 rounded-xl pl-3 pr-20 py-2.5 text-base text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500">
-                                    <span id="jpy-rate-label" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-[11px] pointer-events-none">USD/JPY</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- 4. エントリー日時 & 約定価格 -->
-                        <div class="bg-slate-900/60 p-3 rounded-xl border border-slate-800 space-y-2.5 min-w-0">
-                            <span class="block text-xs font-semibold text-blue-400">
-                                <i class="fa-solid fa-right-to-bracket mr-1"></i>エントリー (新規約定) <span class="text-rose-400">*</span>
-                            </span>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 min-w-0">
-                                <div class="min-w-0">
-                                    <label for="input-entry-datetime" class="block text-[11px] text-slate-400 mb-1">エントリー日時</label>
-                                    <input type="datetime-local" id="input-entry-datetime" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-base text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500">
-                                </div>
-                                <div class="min-w-0">
-                                    <label for="input-entry-price" class="block text-[11px] text-slate-400 mb-1">約定価格</label>
-                                    <input type="number" id="input-entry-price" inputmode="decimal" step="any" required placeholder="例: 150.250" oninput="autoCalculatePnL()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-base text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500">
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- 5. 決済日時 & 決済価格 -->
-                        <div class="bg-slate-900/60 p-3 rounded-xl border border-slate-800 space-y-2.5 min-w-0">
-                            <div class="flex items-center justify-between gap-2">
-                                <span class="block text-xs font-semibold text-amber-400 truncate">
-                                    <i class="fa-solid fa-right-from-bracket mr-1"></i>決済 (空欄なら保有中)
-                                </span>
-                                <button type="button" onclick="clearExitFields()" class="text-[11px] text-slate-400 hover:text-slate-200 px-2 py-0.5 rounded bg-slate-800 shrink-0">
-                                    保有中にする
-                                </button>
-                            </div>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 min-w-0">
-                                <div class="min-w-0">
-                                    <label for="input-exit-datetime" class="block text-[11px] text-slate-400 mb-1">決済日時</label>
-                                    <input type="datetime-local" id="input-exit-datetime" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-base text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500">
-                                </div>
-                                <div class="min-w-0">
-                                    <label for="input-exit-price" class="block text-[11px] text-slate-400 mb-1">決済価格</label>
-                                    <input type="number" id="input-exit-price" inputmode="decimal" step="any" placeholder="例: 150.650" oninput="autoCalculatePnL()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-base text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500">
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- 6. 損益 -->
-                        <div class="grid grid-cols-2 gap-2.5 min-w-0">
-                            <div class="min-w-0">
-                                <label for="input-pnl-yen" class="block text-xs font-medium text-slate-300 mb-1.5 truncate">
-                                    損益 (円) <span class="text-blue-400 text-[10px]">自動/手動</span>
-                                </label>
-                                <div class="relative min-w-0">
-                                    <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm pointer-events-none">¥</span>
-                                    <input type="number" id="input-pnl-yen" inputmode="numeric" step="1" placeholder="15000" class="w-full bg-slate-900 border border-slate-700 rounded-xl pl-7 pr-2.5 py-2.5 text-base text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500">
-                                </div>
-                            </div>
-                            <div class="min-w-0">
-                                <label for="input-pnl-pips" class="block text-xs font-medium text-slate-300 mb-1.5 truncate">
-                                    獲得 pips <span class="text-blue-400 text-[10px]">自動/手動</span>
-                                </label>
-                                <div class="relative min-w-0">
-                                    <input type="number" id="input-pnl-pips" inputmode="decimal" step="0.1" placeholder="40.0" class="w-full bg-slate-900 border border-slate-700 rounded-xl pl-3 pr-11 py-2.5 text-base text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-500">
-                                    <span class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none">pips</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- 7. チャート画像選択 & スマホワンタップ貼り付け -->
-                        <div class="min-w-0">
-                            <div class="flex items-center justify-between mb-1.5 gap-2">
-                                <label class="block text-xs font-medium text-slate-300 truncate">
-                                    チャート・履歴画像
-                                </label>
-                                <button type="button" id="clear-image-btn" onclick="clearImage()" class="hidden text-xs text-rose-400 hover:text-rose-300 py-1 px-2 shrink-0">
-                                    <i class="fa-solid fa-trash-can"></i> 削除
-                                </button>
-                            </div>
-                            
-                            <!-- スマホ用ワンタップ貼り付けボタン -->
-                            <button type="button" onclick="pasteImageFromClipboard()" class="w-full mb-2.5 bg-indigo-600/20 hover:bg-indigo-600/30 active:bg-indigo-600/40 border border-indigo-500/50 text-indigo-300 font-bold py-3 px-4 rounded-xl transition flex items-center justify-center gap-2 text-sm">
-                                <i class="fa-regular fa-clipboard text-base"></i>
-                                <span>📋 クリップボードから画像を貼り付け</span>
-                            </button>
-
-                            <div id="image-dropzone" tabindex="0" class="relative border-2 border-dashed border-slate-700 hover:border-blue-500/60 focus:border-blue-500 rounded-xl p-4 text-center bg-slate-900/60 transition outline-none">
-                                <input type="file" id="input-image-file" accept="image/*" class="hidden" onchange="handleFileSelect(event)">
-                                
-                                <div id="image-placeholder" onclick="document.getElementById('input-image-file').click()" class="cursor-pointer py-2 space-y-1.5">
-                                    <div class="w-10 h-10 rounded-full bg-blue-500/15 text-blue-400 flex items-center justify-center mx-auto">
-                                        <i class="fa-regular fa-image text-lg"></i>
-                                    </div>
-                                    <p class="text-sm font-medium text-slate-200">またはタップして写真を選択</p>
-                                    <p class="text-[11px] text-slate-400">PCではドラッグ＆ドロップ / Ctrl+V も可</p>
-                                </div>
-
-                                <div id="image-preview-wrapper" class="hidden relative">
-                                    <img id="image-preview" src="" alt="チャートプレビュー" class="max-h-48 max-w-full mx-auto rounded-lg object-contain border border-slate-700 shadow-md">
-                                    <div class="mt-2.5 flex justify-center gap-4">
-                                        <button type="button" onclick="openLightbox(document.getElementById('image-preview').src)" class="text-xs text-blue-400 hover:text-blue-300 flex items-center gap-1 py-1 px-2">
-                                            <i class="fa-solid fa-magnifying-glass-plus"></i> 拡大
-                                        </button>
-                                        <button type="button" onclick="document.getElementById('input-image-file').click()" class="text-xs text-slate-400 hover:text-slate-200 flex items-center gap-1 py-1 px-2">
-                                            <i class="fa-solid fa-arrows-rotate"></i> 変更
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- 8. トレードメモ -->
-                        <div class="min-w-0">
-                            <label for="input-memo" class="block text-xs font-medium text-slate-300 mb-1.5">
-                                根拠・振り返りメモ <span class="text-slate-500 text-[11px]">(任意)</span>
-                            </label>
-                            <textarea id="input-memo" rows="2" placeholder="エントリー根拠や感情、反省点などを記録..." class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-base text-white focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"></textarea>
-                        </div>
-
-                        <!-- 送信ボタン -->
-                        <div class="pt-2 pb-4 sm:pb-0 flex items-center gap-2.5">
-                            <button type="submit" class="flex-1 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold py-3.5 px-4 rounded-xl shadow-lg shadow-blue-600/25 transition active:scale-[0.99] flex items-center justify-center gap-2 text-base">
-                                <i class="fa-solid fa-check"></i>
-                                <span id="submit-btn-text">この内容で保存する</span>
-                            </button>
-                            <button type="button" id="cancel-edit-btn" onclick="resetForm()" class="hidden px-4 py-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium transition shrink-0">
-                                取消
-                            </button>
-                        </div>
-                    </form>
-                </div>
-            </div>
+    <!-- エントリー約定価格の下：画像貼り付け -->
+    <div class="img-slot" id="slot-entry">
+      <div class="img-slot-head">
+        <span class="img-slot-label">📷 エントリーチャート画像</span>
+        <div class="img-actions">
+          <button type="button" class="mini-btn" onclick="document.getElementById('file-entry').click()">画像選択</button>
+          <button type="button" class="mini-btn del" id="del-entry" style="display:none;" onclick="clearImage('entry')">削除</button>
         </div>
+      </div>
+      <div class="paste-box" tabindex="0" id="paste-entry" onpaste="handlePaste(event, 'entry')">
+        ここをタップして画像をペースト（Ctrl+V / 長押し貼付）
+      </div>
+      <input type="file" id="file-entry" accept="image/*" style="display:none;" onchange="handleFile(event, 'entry')">
+      <img id="prev-entry" class="img-preview" onclick="openModal(this.src)">
+    </div>
+  </div>
+
+  <!-- 決済ブロック -->
+  <div class="sub-box" id="exit-block">
+    <div class="sub-box-title exit">📤 決済</div>
+    <div class="row">
+      <div class="col">
+        <label>決済日</label>
+        <input type="date" id="exit-date">
+      </div>
+      <div class="col">
+        <label>時刻</label>
+        <input type="time" id="exit-time">
+      </div>
+    </div>
+    <div class="row">
+      <div class="col">
+        <label>決済価格</label>
+        <input type="number" step="any" id="exit-price" placeholder="例: 161.453" inputmode="decimal" oninput="recalcPnl()">
+      </div>
+      <div class="col" id="conv-rate-col" style="display:none;">
+        <label id="conv-rate-lbl">決済通貨/JPYレート</label>
+        <input type="number" step="any" id="conv-rate" placeholder="例: 160.00" inputmode="decimal" oninput="recalcPnl()">
+      </div>
     </div>
 
-    <!-- 画像拡大ライトボックスモーダル -->
-    <div id="lightbox-modal" onclick="closeLightbox()" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-4 bg-black/90 backdrop-blur-md cursor-zoom-out overflow-hidden">
-        <button type="button" onclick="closeLightbox()" aria-label="閉じる" class="absolute top-4 right-4 w-10 h-10 rounded-full bg-slate-800/90 text-white hover:bg-slate-700 flex items-center justify-center transition">
-            <i class="fa-solid fa-xmark text-xl"></i>
-        </button>
-        <img id="lightbox-img" src="" alt="拡大チャート画像" class="max-w-full max-h-[88vh] rounded-xl shadow-2xl object-contain cursor-default" onclick="event.stopPropagation()">
+    <!-- 決済価格の下：画像貼り付け -->
+    <div class="img-slot" id="slot-exit">
+      <div class="img-slot-head">
+        <span class="img-slot-label">📷 決済チャート画像</span>
+        <div class="img-actions">
+          <button type="button" class="mini-btn" onclick="document.getElementById('file-exit').click()">画像選択</button>
+          <button type="button" class="mini-btn del" id="del-exit" style="display:none;" onclick="clearImage('exit')">削除</button>
+        </div>
+      </div>
+      <div class="paste-box" tabindex="0" id="paste-exit" onpaste="handlePaste(event, 'exit')">
+        ここをタップして画像をペースト（Ctrl+V / 長押し貼付）
+      </div>
+      <input type="file" id="file-exit" accept="image/*" style="display:none;" onchange="handleFile(event, 'exit')">
+      <img id="prev-exit" class="img-preview" onclick="openModal(this.src)">
     </div>
 
-    <script>
-        const STORAGE_KEY = 'fx_trade_calendar_v1';
-        const LEGACY_KEYS = ['fx_trade_calendar_records_v1'];
-        const CURRENCY_PAIRS = [
-            'USD/JPY', 'EUR/GBP',
-            'EUR/JPY', 'EUR/USD',
-            'GBP/JPY', 'GBP/USD',
-            'AUD/JPY', 'AUD/USD',
-            'EUR/AUD', 'GBP/AUD'
-        ];
-
-        let trades = [];
-        let currentDate = new Date();
-        let selectedDateStr = '';
-        let currentBase64Image = '';
-        let deleteConfirmId = null;
-
-        window.addEventListener('DOMContentLoaded', () => {
-            renderPairGrid();
-            loadTrades();
-            setupImageDropAndPaste();
-
-            document.getElementById('pair-filter').addEventListener('change', renderCalendar);
-            document.getElementById('date-basis-filter').addEventListener('change', renderCalendar);
-
-            document.querySelectorAll('input[name="position"]').forEach(radio => {
-                radio.addEventListener('change', autoCalculatePnL);
-            });
-
-            renderCalendar();
-
-            // 切り抜きアプリから移動してきた場合は自動で今日の記録画面を開く
-            const urlParams = new URLSearchParams(window.location.search);
-            if (urlParams.get('auto_paste') === '1') {
-                openTodayModal();
-                showToast('上の「📋 クリップボードから画像を貼り付け」をタップしてください', 'info');
-                window.history.replaceState({}, document.title, window.location.pathname);
-            }
-        });
-
-        function renderPairGrid() {
-            const container = document.getElementById('pair-grid');
-            container.innerHTML = CURRENCY_PAIRS.map((pair, index) => `
-                <label class="cursor-pointer min-w-0">
-                    <input type="radio" name="pair" value="${pair}" ${index === 0 ? 'checked' : ''} onchange="onPairChange()" class="peer sr-only">
-                    <div class="py-2.5 px-2 rounded-xl border border-slate-700 bg-slate-900 text-center text-sm font-bold text-slate-300 peer-checked:bg-blue-600/20 peer-checked:border-blue-500 peer-checked:text-blue-300 transition truncate">
-                        ${pair}
-                    </div>
-                </label>
-            `).join('');
-        }
-
-        function getSelectedPair() {
-            const checked = document.querySelector('input[name="pair"]:checked');
-            return checked ? checked.value : 'USD/JPY';
-        }
-
-        function setSelectedPair(pairValue) {
-            const radios = document.querySelectorAll('input[name="pair"]');
-            let found = false;
-            radios.forEach(r => {
-                if (r.value === pairValue) {
-                    r.checked = true;
-                    found = true;
-                }
-            });
-            if (!found && radios.length > 0) radios[0].checked = true;
-        }
-
-        function onPairChange() {
-            updateJpyRateVisibility();
-            autoCalculatePnL();
-        }
-
-        function loadTrades() {
-            try {
-                let raw = localStorage.getItem(STORAGE_KEY);
-                if (!raw) {
-                    for (const key of LEGACY_KEYS) {
-                        const legacyRaw = localStorage.getItem(key);
-                        if (legacyRaw) { raw = legacyRaw; break; }
-                    }
-                }
-                if (raw) {
-                    trades = JSON.parse(raw).map(normalizeTrade);
-                } else {
-                    trades = generateSampleData().map(normalizeTrade);
-                    saveToStorage();
-                }
-            } catch (e) {
-                trades = [];
-            }
-        }
-
-        function normalizeTrade(t) {
-            const entryDate = t.entryDate || t.date || formatDateStr(new Date());
-            const entryTime = t.entryTime || t.time || '00:00';
-            const exitDate = t.exitDate !== undefined ? t.exitDate : (t.exitPrice !== null && t.exitPrice !== undefined ? entryDate : '');
-            const exitTime = t.exitTime !== undefined ? t.exitTime : (exitDate ? entryTime : '');
-            return { ...t, entryDate, entryTime, exitDate, exitTime };
-        }
-
-        function getTargetDate(trade, basis) {
-            return basis === 'entry' ? trade.entryDate : (trade.exitDate || trade.entryDate);
-        }
-
-        function saveToStorage() {
-            try {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(trades));
-                return true;
-            } catch (e) {
-                showToast('容量上限のため保存できませんでした。不要な画像を削除してください。', 'error');
-                return false;
-            }
-        }
-
-        function generateSampleData() {
-            const now = new Date();
-            const year = now.getFullYear();
-            const month = String(now.getMonth() + 1).padStart(2, '0');
-            const todayDay = String(now.getDate()).padStart(2, '0');
-            const prevDay = String(Math.max(1, now.getDate() - 2)).padStart(2, '0');
-
-            return [
-                {
-                    id: 'sample-1',
-                    entryDate: `${year}-${month}-${prevDay}`,
-                    entryTime: '09:30',
-                    exitDate: `${year}-${month}-${prevDay}`,
-                    exitTime: '14:20',
-                    pair: 'USD/JPY',
-                    position: '買い',
-                    entryPrice: 151.200,
-                    exitPrice: 151.650,
-                    units: 10000,
-                    pnlYen: 4500,
-                    pnlPips: 45.0,
-                    image: '',
-                    memo: '【サンプル】東京時間仲値に向けた押し目買い。直近高値付近で利確。'
-                },
-                {
-                    id: 'sample-2',
-                    entryDate: `${year}-${month}-${prevDay}`,
-                    entryTime: '22:00',
-                    exitDate: `${year}-${month}-${todayDay}`,
-                    exitTime: '08:15',
-                    pair: 'EUR/USD',
-                    position: '売り',
-                    entryPrice: 1.08450,
-                    exitPrice: 1.08600,
-                    units: 10000,
-                    pnlYen: -2250,
-                    pnlPips: -15.0,
-                    image: '',
-                    memo: '【サンプル】日を跨いだスイングトレード。翌朝に損切りライン到達。'
-                }
-            ];
-        }
-
-        function renderCalendar() {
-            const year = currentDate.getFullYear();
-            const month = currentDate.getMonth();
-            const filterPair = document.getElementById('pair-filter').value;
-            const dateBasis = document.getElementById('date-basis-filter').value;
-
-            document.getElementById('current-month-label').textContent = `${year}年 ${month + 1}月`;
-
-            const monthPrefix = `${year}-${String(month + 1).padStart(2, '0')}`;
-            const monthTrades = trades.filter(t => {
-                const targetDate = getTargetDate(t, dateBasis);
-                return targetDate.startsWith(monthPrefix) && (filterPair === 'ALL' || t.pair === filterPair);
-            });
-
-            updateMonthlySummary(monthTrades, dateBasis);
-
-            const firstDayOfMonth = new Date(year, month, 1).getDay();
-            const daysInMonth = new Date(year, month + 1, 0).getDate();
-            const todayStr = formatDateStr(new Date());
-
-            const grid = document.getElementById('calendar-grid');
-            grid.innerHTML = '';
-
-            for (let i = 0; i < firstDayOfMonth; i++) {
-                const emptyCell = document.createElement('div');
-                emptyCell.className = 'min-h-[78px] sm:min-h-[115px] bg-slate-950/40 p-1 min-w-0';
-                grid.appendChild(emptyCell);
-            }
-
-            for (let day = 1; day <= daysInMonth; day++) {
-                const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-                const dayTrades = monthTrades.filter(t => getTargetDate(t, dateBasis) === dateStr);
-                const isToday = dateStr === todayStr;
-                const dayOfWeek = (firstDayOfMonth + day - 1) % 7;
-
-                const totalYen = dayTrades.reduce((sum, t) => sum + (Number(t.pnlYen) || 0), 0);
-                const totalPips = dayTrades.reduce((sum, t) => sum + (Number(t.pnlPips) || 0), 0);
-                const hasImage = dayTrades.some(t => t.image && t.image.length > 0);
-                const hasOpenPosition = dayTrades.some(t => !t.exitDate);
-
-                let bgClass = 'bg-slate-900 hover:bg-slate-850';
-                let borderAccent = '';
-                if (dayTrades.length > 0) {
-                    if (totalYen > 0 || (totalYen === 0 && totalPips > 0)) {
-                        bgClass = 'bg-emerald-950/25 hover:bg-emerald-900/30';
-                        borderAccent = 'border-t-2 border-t-emerald-500/60';
-                    } else if (totalYen < 0 || (totalYen === 0 && totalPips < 0)) {
-                        bgClass = 'bg-rose-950/25 hover:bg-rose-900/30';
-                        borderAccent = 'border-t-2 border-t-rose-500/60';
-                    }
-                }
-
-                let dayColor = 'text-slate-300';
-                if (dayOfWeek === 0) dayColor = 'text-rose-400';
-                if (dayOfWeek === 6) dayColor = 'text-sky-400';
-
-                const cell = document.createElement('div');
-                cell.className = `min-h-[78px] sm:min-h-[115px] p-1 sm:p-2.5 flex flex-col justify-between cursor-pointer transition relative group min-w-0 overflow-hidden ${bgClass} ${borderAccent}`;
-                cell.onclick = () => openDayModal(dateStr);
-
-                const topHtml = `
-                    <div class="flex items-center justify-between gap-0.5 min-w-0">
-                        <span class="w-5 h-5 sm:w-7 sm:h-7 rounded-full flex items-center justify-center text-[11px] sm:text-sm font-bold tabular-nums shrink-0 ${isToday ? 'bg-blue-600 text-white shadow-md shadow-blue-500/30' : dayColor}">
-                            ${day}
-                        </span>
-                        <div class="flex items-center gap-0.5 sm:gap-1 min-w-0 shrink">
-                            ${hasOpenPosition ? '<span class="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-amber-400 animate-pulse shrink-0" title="保有中あり"></span>' : ''}
-                            ${hasImage ? '<i class="fa-regular fa-image text-[9px] sm:text-xs text-blue-400 shrink-0"></i>' : ''}
-                            ${dayTrades.length > 0 ? `<span class="text-[9px] sm:text-xs font-medium px-1 py-0.2 rounded bg-slate-800/90 text-slate-300 border border-slate-700/80 tabular-nums truncate">${dayTrades.length}</span>` : ''}
-                        </div>
-                    </div>
-                `;
-
-                let bottomHtml = '';
-                if (dayTrades.length > 0) {
-                    const yenColor = totalYen > 0 ? 'text-emerald-400' : (totalYen < 0 ? 'text-rose-400' : 'text-slate-300');
-                    const pipsColor = totalPips > 0 ? 'text-emerald-400/90' : (totalPips < 0 ? 'text-rose-400/90' : 'text-slate-400');
-                    const yenSign = totalYen > 0 ? '+' : '';
-                    const pipsSign = totalPips > 0 ? '+' : '';
-
-                    bottomHtml = `
-                        <div class="mt-1 text-right space-y-0.5 w-full min-w-0 overflow-hidden">
-                            <div class="text-[10px] sm:text-sm font-bold tracking-tighter sm:tracking-tight tabular-nums truncate ${yenColor}">
-                                ${yenSign}${totalYen.toLocaleString()}
-                            </div>
-                            <div class="text-[9px] sm:text-xs font-medium tabular-nums truncate ${pipsColor}">
-                                ${pipsSign}${totalPips.toFixed(1)}p
-                            </div>
-                        </div>
-                    `;
-                } else {
-                    bottomHtml = `
-                        <div class="opacity-0 group-hover:opacity-100 transition text-center pb-1 hidden sm:block">
-                            <span class="text-[10px] text-slate-500"><i class="fa-solid fa-plus"></i> 記録</span>
-                        </div>
-                    `;
-                }
-
-                cell.innerHTML = topHtml + bottomHtml;
-                grid.appendChild(cell);
-            }
-
-            const totalCells = firstDayOfMonth + daysInMonth;
-            const remainingCells = (7 - (totalCells % 7)) % 7;
-            for (let i = 0; i < remainingCells; i++) {
-                const emptyCell = document.createElement('div');
-                emptyCell.className = 'min-h-[78px] sm:min-h-[115px] bg-slate-950/40 p-1 min-w-0';
-                grid.appendChild(emptyCell);
-            }
-        }
-
-        function updateMonthlySummary(monthTrades, dateBasis) {
-            const totalYen = monthTrades.reduce((sum, t) => sum + (Number(t.pnlYen) || 0), 0);
-            const totalPips = monthTrades.reduce((sum, t) => sum + (Number(t.pnlPips) || 0), 0);
-            
-            const wins = monthTrades.filter(t => (Number(t.pnlYen) > 0) || (Number(t.pnlYen) === 0 && Number(t.pnlPips) > 0)).length;
-            const losses = monthTrades.filter(t => (Number(t.pnlYen) < 0) || (Number(t.pnlYen) === 0 && Number(t.pnlPips) < 0)).length;
-            const decided = wins + losses;
-            const winRate = decided > 0 ? Math.round((wins / decided) * 100) : 0;
-
-            const activeDays = new Set(monthTrades.map(t => getTargetDate(t, dateBasis))).size;
-
-            const yenEl = document.getElementById('summary-pnl-yen');
-            const yenSign = totalYen > 0 ? '+' : '';
-            yenEl.textContent = `${yenSign}¥${totalYen.toLocaleString()}`;
-            yenEl.className = `text-base sm:text-xl font-bold tabular-nums mt-1.5 truncate ${totalYen > 0 ? 'text-emerald-400' : (totalYen < 0 ? 'text-rose-400' : 'text-slate-100')}`;
-
-            const pipsEl = document.getElementById('summary-pnl-pips');
-            const pipsSign = totalPips > 0 ? '+' : '';
-            pipsEl.textContent = `${pipsSign}${totalPips.toFixed(1)} pips`;
-            pipsEl.className = `text-base sm:text-xl font-bold tabular-nums mt-1.5 truncate ${totalPips > 0 ? 'text-emerald-400' : (totalPips < 0 ? 'text-rose-400' : 'text-slate-100')}`;
-
-            document.getElementById('summary-winrate').textContent = `${winRate}%`;
-            document.getElementById('summary-winloss').textContent = `(${wins}勝 ${losses}敗)`;
-            document.getElementById('summary-count').textContent = `${monthTrades.length}回`;
-            document.getElementById('summary-days').textContent = `(稼働 ${activeDays}日)`;
-        }
-
-        function changeMonth(offset) {
-            currentDate.setMonth(currentDate.getMonth() + offset);
-            renderCalendar();
-        }
-
-        function goToToday() {
-            currentDate = new Date();
-            renderCalendar();
-        }
-
-        function openTodayModal() {
-            openDayModal(formatDateStr(new Date()));
-        }
-
-        function openDayModal(dateStr) {
-            selectedDateStr = dateStr;
-            deleteConfirmId = null;
-
-            const [y, m, d] = dateStr.split('-').map(Number);
-            const dateObj = new Date(y, m - 1, d);
-            const weekDays = ['日', '月', '火', '水', '木', '金', '土'];
-            document.getElementById('modal-date-title').textContent = `${y}年${m}月${d}日 (${weekDays[dateObj.getDay()]})`;
-
-            resetForm();
-            renderDailyList();
-
-            const modal = document.getElementById('trade-modal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-        }
-
-        function closeModal() {
-            const modal = document.getElementById('trade-modal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-            selectedDateStr = '';
-        }
-
-        function renderDailyList() {
-            const listEl = document.getElementById('daily-trade-list');
-            const dateBasis = document.getElementById('date-basis-filter').value;
-            
-            const dayTrades = trades
-                .filter(t => getTargetDate(t, dateBasis) === selectedDateStr || t.entryDate === selectedDateStr || t.exitDate === selectedDateStr)
-                .sort((a, b) => (a.entryDate + a.entryTime).localeCompare(b.entryDate + b.entryTime));
-
-            document.getElementById('modal-date-summary').textContent = `関連トレード記録: ${dayTrades.length}件`;
-
-            if (dayTrades.length === 0) {
-                listEl.innerHTML = `
-                    <div class="border border-dashed border-slate-800 rounded-xl p-5 text-center text-slate-500 space-y-1.5">
-                        <i class="fa-regular fa-folder-open text-xl"></i>
-                        <p class="text-xs">この日の記録はまだありません。<br>フォームから記録を追加してください。</p>
-                    </div>
-                `;
-                return;
-            }
-
-            listEl.innerHTML = dayTrades.map(trade => {
-                const isBuy = trade.position === '買い';
-                const posBadge = isBuy
-                    ? '<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shrink-0">買い</span>'
-                    : '<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-rose-500/15 text-rose-400 border border-rose-500/30 shrink-0">売り</span>';
-
-                const isOpen = !trade.exitDate;
-                const isMultiDay = trade.exitDate && trade.entryDate !== trade.exitDate;
-
-                const yen = Number(trade.pnlYen) || 0;
-                const pips = Number(trade.pnlPips) || 0;
-                const yenClass = yen > 0 ? 'text-emerald-400' : (yen < 0 ? 'text-rose-400' : 'text-slate-300');
-                const yenText = isOpen && yen === 0 ? '保有中' : `${yen > 0 ? '+' : ''}${yen.toLocaleString()}円`;
-                const pipsText = isOpen && pips === 0 ? '未決済' : `${pips > 0 ? '+' : ''}${pips.toFixed(1)} pips`;
-
-                const fmtShort = (d, t) => d ? `${d.slice(5).replace('-', '/')} ${t || ''}`.trim() : '';
-                const entryStr = fmtShort(trade.entryDate, trade.entryTime);
-                const exitStr = trade.exitDate ? fmtShort(trade.exitDate, trade.exitTime) : '保有中';
-
-                const isConfirmingDelete = deleteConfirmId === trade.id;
-
-                return `
-                    <div class="bg-slate-850 border ${isOpen ? 'border-amber-500/40' : 'border-slate-800'} hover:border-slate-700 rounded-xl p-3.5 transition space-y-2.5 min-w-0">
-                        <div class="flex items-center justify-between gap-2 min-w-0">
-                            <div class="flex items-center gap-1.5 flex-wrap min-w-0">
-                                <span class="font-bold text-sm text-white">${escapeHtml(trade.pair)}</span>
-                                ${posBadge}
-                                ${isMultiDay ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">日跨ぎ</span>' : ''}
-                                ${isOpen ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">保有中</span>' : ''}
-                            </div>
-                            <div class="text-right tabular-nums shrink-0">
-                                <span class="text-sm font-bold ${isOpen && yen === 0 ? 'text-amber-400' : yenClass}">${yenText}</span>
-                                <span class="block text-[11px] text-slate-400">${pipsText}</span>
-                            </div>
-                        </div>
-
-                        <div class="text-xs text-slate-300 bg-slate-900/70 rounded-lg p-2.5 space-y-1.5 tabular-nums min-w-0">
-                            <div class="flex items-center justify-between gap-2 min-w-0">
-                                <span class="text-slate-400 truncate"><span class="text-blue-400 font-semibold">IN:</span> ${escapeHtml(entryStr)}</span>
-                                <span class="font-semibold shrink-0">${trade.entryPrice} <span class="text-[10px] text-slate-500 font-normal">(${(trade.units || 10000).toLocaleString()}通貨)</span></span>
-                            </div>
-                            <div class="flex items-center justify-between gap-2 border-t border-slate-800/80 pt-1.5 min-w-0">
-                                <span class="text-slate-400 truncate"><span class="text-amber-400 font-semibold">OUT:</span> ${escapeHtml(exitStr)}</span>
-                                <span class="font-semibold shrink-0">${trade.exitPrice !== null ? trade.exitPrice : '-'}</span>
-                            </div>
-                        </div>
-
-                        ${trade.memo ? `<p class="text-xs text-slate-400 leading-relaxed bg-slate-900/40 p-2 rounded-lg break-words">${escapeHtml(trade.memo)}</p>` : ''}
-
-                        ${trade.image ? `
-                            <div class="relative group rounded-lg overflow-hidden border border-slate-700/80 cursor-zoom-in" onclick="openLightbox('${trade.image}')">
-                                <img src="${trade.image}" alt="チャート" class="w-full h-28 object-cover group-hover:scale-105 transition duration-300">
-                                <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-white text-xs font-medium gap-1.5">
-                                    <i class="fa-solid fa-magnifying-glass-plus"></i> タップで拡大
-                                </div>
-                            </div>
-                        ` : ''}
-
-                        <div class="pt-1 flex items-center justify-end gap-2 border-t border-slate-800/80">
-                            <button type="button" onclick="editTrade('${trade.id}')" class="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-blue-400 transition flex items-center gap-1">
-                                <i class="fa-solid fa-pen"></i> 編集
-                            </button>
-                            <button type="button" onclick="handleDeleteClick('${trade.id}')" class="text-xs px-3 py-1.5 rounded-lg transition flex items-center gap-1 ${isConfirmingDelete ? 'bg-rose-600 text-white font-bold' : 'bg-slate-800 hover:bg-rose-950 text-rose-400'}">
-                                <i class="fa-solid fa-trash-can"></i> ${isConfirmingDelete ? '本当に削除？' : '削除'}
-                            </button>
-                        </div>
-                    </div>
-                `;
-            }).join('');
-        }
-
-        function splitDateTimeLocal(dtStr) {
-            if (!dtStr || !dtStr.includes('T')) return { date: '', time: '' };
-            const [date, time] = dtStr.split('T');
-            return { date, time: time.slice(0, 5) };
-        }
-
-        function saveTrade(event) {
-            event.preventDefault();
-
-            const id = document.getElementById('trade-id').value;
-            const pair = getSelectedPair();
-            const entryDT = splitDateTimeLocal(document.getElementById('input-entry-datetime').value);
-            const exitDT = splitDateTimeLocal(document.getElementById('input-exit-datetime').value);
-            const position = document.querySelector('input[name="position"]:checked').value;
-            const entryPrice = parseFloat(document.getElementById('input-entry-price').value);
-            const exitPriceRaw = document.getElementById('input-exit-price').value;
-            const exitPrice = exitPriceRaw !== '' ? parseFloat(exitPriceRaw) : null;
-            const unitsRaw = document.getElementById('input-units').value;
-            const units = unitsRaw !== '' ? parseInt(unitsRaw, 10) : 10000;
-            const pnlYenRaw = document.getElementById('input-pnl-yen').value;
-            const pnlYen = pnlYenRaw !== '' ? parseInt(pnlYenRaw, 10) : 0;
-            const pnlPipsRaw = document.getElementById('input-pnl-pips').value;
-            const pnlPips = pnlPipsRaw !== '' ? parseFloat(pnlPipsRaw) : 0;
-            const memo = document.getElementById('input-memo').value.trim();
-
-            const tradeObj = {
-                id: id || 'trade-' + Date.now(),
-                entryDate: entryDT.date || selectedDateStr,
-                entryTime: entryDT.time || '00:00',
-                exitDate: exitDT.date,
-                exitTime: exitDT.time,
-                pair,
-                position,
-                entryPrice,
-                exitPrice,
-                units,
-                pnlYen,
-                pnlPips,
-                image: currentBase64Image,
-                memo
-            };
-
-            if (id) {
-                const idx = trades.findIndex(t => t.id === id);
-                if (idx !== -1) trades[idx] = tradeObj;
-            } else {
-                trades.push(tradeObj);
-            }
-
-            if (saveToStorage()) {
-                showToast(id ? 'トレード記録を更新しました' : 'トレード記録を保存しました', 'success');
-                resetForm();
-                renderDailyList();
-                renderCalendar();
-            }
-        }
-
-        function editTrade(id) {
-            const trade = trades.find(t => t.id === id);
-            if (!trade) return;
-
-            document.getElementById('trade-id').value = trade.id;
-            setSelectedPair(trade.pair);
-
-            const entryTimeFormatted = (trade.entryTime || '00:00').slice(0, 5);
-            document.getElementById('input-entry-datetime').value = `${trade.entryDate}T${entryTimeFormatted}`;
-
-            if (trade.exitDate) {
-                const exitTimeFormatted = (trade.exitTime || '00:00').slice(0, 5);
-                document.getElementById('input-exit-datetime').value = `${trade.exitDate}T${exitTimeFormatted}`;
-            } else {
-                document.getElementById('input-exit-datetime').value = '';
-            }
-            
-            const radios = document.querySelectorAll('input[name="position"]');
-            radios.forEach(r => r.checked = (r.value === trade.position));
-
-            document.getElementById('input-entry-price').value = trade.entryPrice;
-            document.getElementById('input-exit-price').value = trade.exitPrice !== null ? trade.exitPrice : '';
-            document.getElementById('input-units').value = trade.units || 10000;
-            document.getElementById('input-pnl-yen').value = trade.pnlYen !== 0 ? trade.pnlYen : '';
-            document.getElementById('input-pnl-pips').value = trade.pnlPips !== 0 ? trade.pnlPips : '';
-            document.getElementById('input-memo').value = trade.memo || '';
-
-            updateJpyRateVisibility();
-
-            if (trade.image) {
-                setPreviewImage(trade.image);
-            } else {
-                clearImage();
-            }
-
-            document.getElementById('form-mode-title').innerHTML = '<i class="fa-solid fa-pen-to-square text-amber-400"></i> トレード記録を編集';
-            document.getElementById('editing-badge').classList.remove('hidden');
-            document.getElementById('submit-btn-text').textContent = '変更を保存する';
-            document.getElementById('cancel-edit-btn').classList.remove('hidden');
-
-            document.getElementById('trade-form').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        }
-
-        function handleDeleteClick(id) {
-            if (deleteConfirmId === id) {
-                trades = trades.filter(t => t.id !== id);
-                deleteConfirmId = null;
-                saveToStorage();
-                showToast('トレード記録を削除しました', 'info');
-                if (document.getElementById('trade-id').value === id) resetForm();
-                renderDailyList();
-                renderCalendar();
-            } else {
-                deleteConfirmId = id;
-                renderDailyList();
-            }
-        }
-
-        function clearExitFields() {
-            document.getElementById('input-exit-datetime').value = '';
-            document.getElementById('input-exit-price').value = '';
-            document.getElementById('input-pnl-yen').value = '';
-            document.getElementById('input-pnl-pips').value = '';
-            showToast('保有中（未決済）状態に設定しました', 'info');
-        }
-
-        function resetForm() {
-            document.getElementById('trade-form').reset();
-            document.getElementById('trade-id').value = '';
-            setSelectedPair('USD/JPY');
-            
-            const now = new Date();
-            const hh = String(now.getHours()).padStart(2, '0');
-            const mm = String(now.getMinutes()).padStart(2, '0');
-            const defaultDT = `${selectedDateStr}T${hh}:${mm}`;
-
-            document.getElementById('input-entry-datetime').value = defaultDT;
-            document.getElementById('input-exit-datetime').value = defaultDT;
-            document.getElementById('input-units').value = 10000;
-
-            const rateInput = document.getElementById('input-jpy-rate');
-            if (rateInput) delete rateInput.dataset.userModified;
-
-            updateJpyRateVisibility();
-            clearImage();
-
-            document.getElementById('form-mode-title').innerHTML = '<i class="fa-solid fa-pen-to-square text-blue-400"></i> 新規トレードを記録';
-            document.getElementById('editing-badge').classList.add('hidden');
-            document.getElementById('submit-btn-text').textContent = 'この内容で保存する';
-            document.getElementById('cancel-edit-btn').classList.add('hidden');
-        }
-
-        function setUnits(amount) {
-            document.getElementById('input-units').value = amount;
-            autoCalculatePnL();
-        }
-
-        function updateJpyRateVisibility() {
-            const pair = getSelectedPair();
-            const quoteCurrency = pair.split('/')[1];
-            const wrapper = document.getElementById('jpy-rate-wrapper');
-            const label = document.getElementById('jpy-rate-label');
-            const rateInput = document.getElementById('input-jpy-rate');
-
-            if (quoteCurrency === 'JPY') {
-                wrapper.classList.add('hidden');
-            } else {
-                wrapper.classList.remove('hidden');
-                label.textContent = `${quoteCurrency}/JPY`;
-                const defaultRates = { USD: 150.0, GBP: 190.0, AUD: 98.0 };
-                if (!rateInput.dataset.userModified) {
-                    rateInput.value = defaultRates[quoteCurrency] || 150.0;
-                }
-            }
-        }
-
-        function autoCalculatePnL() {
-            const pair = getSelectedPair();
-            const entry = parseFloat(document.getElementById('input-entry-price').value);
-            const exit = parseFloat(document.getElementById('input-exit-price').value);
-            const positionEl = document.querySelector('input[name="position"]:checked');
-            const position = positionEl ? positionEl.value : '買い';
-            const units = parseFloat(document.getElementById('input-units').value) || 0;
-
-            if (isNaN(entry) || isNaN(exit)) return;
-
-            const isJpyPair = pair.endsWith('/JPY');
-            const diff = position === '買い' ? (exit - entry) : (entry - exit);
-
-            const pipsMultiplier = isJpyPair ? 100 : 10000;
-            const pips = Math.round(diff * pipsMultiplier * 10) / 10;
-            document.getElementById('input-pnl-pips').value = pips.toFixed(1);
-
-            if (units > 0) {
-                let yenPnL = 0;
-                if (isJpyPair) {
-                    yenPnL = diff * units;
-                } else {
-                    const jpyRate = parseFloat(document.getElementById('input-jpy-rate').value) || 150;
-                    yenPnL = diff * units * jpyRate;
-                }
-                document.getElementById('input-pnl-yen').value = Math.round(yenPnL);
-            }
-        }
-
-        async function pasteImageFromClipboard() {
-            if (!navigator.clipboard || !navigator.clipboard.read) {
-                showToast('このブラウザではワンタップ貼り付けに未対応です。「写真を選択」をご利用ください。', 'error');
-                return;
-            }
-            try {
-                const items = await navigator.clipboard.read();
-                let foundImage = false;
-                for (const item of items) {
-                    const imageType = item.types.find(type => type.startsWith('image/'));
-                    if (imageType) {
-                        const blob = await item.getType(imageType);
-                        const file = new File([blob], 'pasted_image.png', { type: imageType });
-                        processImageFile(file);
-                        showToast('クリップボードから画像を貼り付けました', 'success');
-                        foundImage = true;
-                        break;
-                    }
-                }
-                if (!foundImage) {
-                    showToast('クリップボードに画像が見つかりませんでした', 'error');
-                }
-            } catch (err) {
-                showToast('貼り付けが許可されなかったか、画像がコピーされていません', 'error');
-            }
-        }
-
-        function setupImageDropAndPaste() {
-            const dropzone = document.getElementById('image-dropzone');
-            if (!dropzone) return;
-
-            dropzone.addEventListener('dragover', (e) => {
-                e.preventDefault();
-                dropzone.classList.add('border-blue-500', 'bg-blue-500/10');
-            });
-
-            dropzone.addEventListener('dragleave', () => {
-                dropzone.classList.remove('border-blue-500', 'bg-blue-500/10');
-            });
-
-            dropzone.addEventListener('drop', (e) => {
-                e.preventDefault();
-                dropzone.classList.remove('border-blue-500', 'bg-blue-500/10');
-                if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-                    processImageFile(e.dataTransfer.files[0]);
-                }
-            });
-
-            window.addEventListener('paste', (e) => {
-                const modal = document.getElementById('trade-modal');
-                if (modal.classList.contains('hidden')) return;
-
-                const clipboardData = e.clipboardData || (e.originalEvent && e.originalEvent.clipboardData);
-                if (!clipboardData || !clipboardData.items) return;
-
-                for (let i = 0; i < clipboardData.items.length; i++) {
-                    if (clipboardData.items[i].type.indexOf('image') !== -1) {
-                        const file = clipboardData.items[i].getAsFile();
-                        processImageFile(file);
-                        showToast('クリップボードから画像を貼り付けました', 'info');
-                        break;
-                    }
-                }
-            });
-        }
-
-        function handleFileSelect(event) {
-            const file = event.target.files[0];
-            if (file) processImageFile(file);
-        }
-
-        function processImageFile(file) {
-            if (!file.type.startsWith('image/')) {
-                showToast('画像ファイルを選択してください', 'error');
-                return;
-            }
-
-            const reader = new FileReader();
-            reader.onload = (e) => {
-                const img = new Image();
-                img.onload = () => {
-                    const canvas = document.createElement('canvas');
-                    const MAX_WIDTH = 1200;
-                    let width = img.width;
-                    let height = img.height;
-
-                    if (width > MAX_WIDTH) {
-                        height = Math.round((height * MAX_WIDTH) / width);
-                        width = MAX_WIDTH;
-                    }
-
-                    canvas.width = width;
-                    canvas.height = height;
-                    const ctx = canvas.getContext('2d');
-                    ctx.drawImage(img, 0, 0, width, height);
-
-                    const compressedBase64 = canvas.toDataURL('image/jpeg', 0.75);
-                    setPreviewImage(compressedBase64);
-                };
-                img.src = e.target.result;
-            };
-            reader.readAsDataURL(file);
-        }
-
-        function setPreviewImage(base64) {
-            currentBase64Image = base64;
-            document.getElementById('image-preview').src = base64;
-            document.getElementById('image-placeholder').classList.add('hidden');
-            document.getElementById('image-preview-wrapper').classList.remove('hidden');
-            document.getElementById('clear-image-btn').classList.remove('hidden');
-        }
-
-        function clearImage() {
-            currentBase64Image = '';
-            document.getElementById('input-image-file').value = '';
-            document.getElementById('image-preview').src = '';
-            document.getElementById('image-placeholder').classList.remove('hidden');
-            document.getElementById('image-preview-wrapper').classList.add('hidden');
-            document.getElementById('clear-image-btn').classList.add('hidden');
-        }
-
-        function openLightbox(src) {
-            if (!src) return;
-            document.getElementById('lightbox-img').src = src;
-            const lb = document.getElementById('lightbox-modal');
-            lb.classList.remove('hidden');
-            lb.classList.add('flex');
-        }
-
-        function closeLightbox() {
-            const lb = document.getElementById('lightbox-modal');
-            lb.classList.add('hidden');
-            lb.classList.remove('flex');
-            document.getElementById('lightbox-img').src = '';
-        }
-
-        function formatDateStr(dateObj) {
-            const y = dateObj.getFullYear();
-            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
-            const d = String(dateObj.getDate()).padStart(2, '0');
-            return `${y}-${m}-${d}`;
-        }
-
-        function escapeHtml(str) {
-            if (!str) return '';
-            return String(str)
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#039;');
-        }
-
-        function showToast(message, type = 'info') {
-            const container = document.getElementById('toast-container');
-            const toast = document.createElement('div');
-            
-            const colors = {
-                success: 'bg-emerald-900/95 border-emerald-500/50 text-emerald-100',
-                error: 'bg-rose-900/95 border-rose-500/50 text-rose-100',
-                info: 'bg-slate-800/95 border-blue-500/50 text-slate-100'
-            };
-            const icons = {
-                success: 'fa-circle-check text-emerald-400',
-                error: 'fa-circle-exclamation text-rose-400',
-                info: 'fa-circle-info text-blue-400'
-            };
-
-            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-xl text-xs sm:text-sm font-medium backdrop-blur-md transition-all duration-300 max-w-full ${colors[type] || colors.info}`;
-            toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info} shrink-0"></i><span class="truncate">${escapeHtml(message)}</span>`;
-            
-            container.appendChild(toast);
-            setTimeout(() => {
-                toast.style.opacity = '0';
-                toast.style.transform = 'translateY(-8px)';
-                setTimeout(() => toast.remove(), 300);
-            }, 3000);
-        }
-    </script>
+    <div class="row" style="margin-top:8px; margin-bottom:0;">
+      <div class="col">
+        <label>獲得pips（自動/手動可）</label>
+        <input type="number" step="any" id="pips" placeholder="0.0" inputmode="decimal">
+      </div>
+      <div class="col">
+        <label>損益（円・自動/手動可）</label>
+        <input type="number" step="1" id="pnl-jpy" placeholder="0" inputmode="numeric">
+      </div>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="col">
+      <label>メモ（根拠・振り返り）</label>
+      <textarea id="memo" placeholder="200MA上向き、50%反発など"></textarea>
+    </div>
+  </div>
+
+  <button type="button" class="save-btn" id="save-btn" onclick="saveTrade()">この内容で保存</button>
+  <button type="button" class="cancel-btn" id="cancel-btn" onclick="resetForm()">編集をキャンセル</button>
+</div>
+
+<div class="card">
+  <div class="sec-title">
+    <span id="list-title">📋 選択日のトレード一覧</span>
+  </div>
+  <div id="trade-list"></div>
+</div>
+
+<div id="img-modal" onclick="this.style.display='none'">
+  <img id="modal-img" src="">
+</div>
+
+<script>
+const STORAGE_KEY = "fx_calendar_trades_v2";
+let trades = [];
+let viewYear, viewMonth;
+let selectedDateStr = "";
+let editingId = null;
+
+let currentSide = "BUY";
+let currentStatus = "CLOSED";
+let entryImgData = "";
+let exitImgData = "";
+
+function formatDate(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+window.addEventListener("DOMContentLoaded", () => {
+  try {
+    trades = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+  } catch (e) {
+    trades = [];
+  }
+  const now = new Date();
+  viewYear = now.getFullYear();
+  viewMonth = now.getMonth();
+  selectedDateStr = formatDate(now);
+  resetForm();
+  renderAll();
+});
+
+function changeMonth(delta) {
+  viewMonth += delta;
+  if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+  if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+  renderAll();
+}
+
+function setSide(side) {
+  currentSide = side;
+  document.getElementById("btn-buy").className = side === "BUY" ? "seg-btn active-buy" : "seg-btn";
+  document.getElementById("btn-sell").className = side === "SELL" ? "seg-btn active-sell" : "seg-btn";
+  recalcPnl();
+}
+
+function setStatus(st) {
+  currentStatus = st;
+  document.getElementById("btn-closed").className = st === "CLOSED" ? "seg-btn active-status" : "seg-btn";
+  document.getElementById("btn-open").className = st === "OPEN" ? "seg-btn active-status" : "seg-btn";
+  document.getElementById("exit-block").style.opacity = st === "CLOSED" ? "1" : "0.55";
+  recalcPnl();
+}
+
+function setUnits(u) {
+  document.getElementById("units").value = u;
+  recalcPnl();
+}
+
+function onPairOrPriceChange() {
+  const pair = document.getElementById("pair").value;
+  const quote = pair.split("/")[1];
+  const convCol = document.getElementById("conv-rate-col");
+  if (quote === "JPY") {
+    convCol.style.display = "none";
+  } else {
+    convCol.style.display = "block";
+    document.getElementById("conv-rate-lbl").textContent = `${quote}/JPYレート`;
+  }
+  recalcPnl();
+}
+
+function recalcPnl() {
+  if (currentStatus !== "CLOSED") return;
+  const pair = document.getElementById("pair").value;
+  const quote = pair.split("/")[1];
+  const ep = parseFloat(document.getElementById("entry-price").value);
+  const xp = parseFloat(document.getElementById("exit-price").value);
+  const units = parseFloat(document.getElementById("units").value) || 0;
+  if (isNaN(ep) || isNaN(xp)) return;
+
+  const diff = currentSide === "BUY" ? (xp - ep) : (ep - xp);
+  const pipUnit = quote === "JPY" ? 0.01 : 0.0001;
+  const pips = diff / pipUnit;
+  document.getElementById("pips").value = pips.toFixed(1);
+
+  let jpy = 0;
+  if (quote === "JPY") {
+    jpy = diff * units;
+  } else {
+    const rate = parseFloat(document.getElementById("conv-rate").value);
+    if (!isNaN(rate) && rate > 0) {
+      jpy = diff * units * rate;
+    }
+  }
+  if (quote === "JPY" || !isNaN(parseFloat(document.getElementById("conv-rate").value))) {
+    document.getElementById("pnl-jpy").value = Math.round(jpy);
+  }
+}
+
+function compressImage(fileOrBlob, callback) {
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = new Image();
+    img.onload = () => {
+      const maxW = 1100;
+      let w = img.width;
+      let h = img.height;
+      if (w > maxW) {
+        h = Math.round(h * (maxW / w));
+        w = maxW;
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0, w, h);
+      callback(canvas.toDataURL("image/jpeg", 0.78));
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(fileOrBlob);
+}
+
+function applyImage(slot, dataUrl) {
+  if (slot === "entry") {
+    entryImgData = dataUrl;
+    const prev = document.getElementById("prev-entry");
+    prev.src = dataUrl;
+    prev.style.display = dataUrl ? "block" : "none";
+    document.getElementById("del-entry").style.display = dataUrl ? "inline-block" : "none";
+  } else {
+    exitImgData = dataUrl;
+    const prev = document.getElementById("prev-exit");
+    prev.src = dataUrl;
+    prev.style.display = dataUrl ? "block" : "none";
+    document.getElementById("del-exit").style.display = dataUrl ? "inline-block" : "none";
+  }
+}
+
+function clearImage(slot) {
+  applyImage(slot, "");
+  document.getElementById(`file-${slot}`).value = "";
+}
+
+function handleFile(event, slot) {
+  const file = event.target.files[0];
+  if (!file) return;
+  compressImage(file, dataUrl => applyImage(slot, dataUrl));
+}
+
+function handlePaste(event, slot) {
+  const items = (event.clipboardData || window.clipboardData).items;
+  for (let i = 0; i < items.length; i++) {
+    if (items[i].type.indexOf("image") !== -1) {
+      event.preventDefault();
+      const blob = items[i].getAsFile();
+      compressImage(blob, dataUrl => applyImage(slot, dataUrl));
+      return;
+    }
+  }
+}
+
+function openModal(src) {
+  if (!src) return;
+  document.getElementById("modal-img").src = src;
+  document.getElementById("img-modal").style.display = "flex";
+}
+
+function saveTrade() {
+  const pair = document.getElementById("pair").value;
+  const units = parseFloat(document.getElementById("units").value) || 0;
+  const entryDate = document.getElementById("entry-date").value || selectedDateStr;
+  const entryTime = document.getElementById("entry-time").value || "00:00";
+  const entryPrice = document.getElementById("entry-price").value;
+  const exitDate = document.getElementById("exit-date").value || entryDate;
+  const exitTime = document.getElementById("exit-time").value || "00:00";
+  const exitPrice = document.getElementById("exit-price").value;
+  const convRate = document.getElementById("conv-rate").value;
+  const pips = currentStatus === "CLOSED" ? (parseFloat(document.getElementById("pips").value) || 0) : 0;
+  const pnlJpy = currentStatus === "CLOSED" ? (parseFloat(document.getElementById("pnl-jpy").value) || 0) : 0;
+  const memo = document.getElementById("memo").value.trim();
+
+  const item = {
+    id: editingId || String(Date.now()),
+    pair,
+    side: currentSide,
+    status: currentStatus,
+    units,
+    entryDate,
+    entryTime,
+    entryPrice,
+    exitDate,
+    exitTime,
+    exitPrice,
+    convRate,
+    pips,
+    pnlJpy,
+    memo,
+    entryImage: entryImgData,
+    exitImage: exitImgData
+  };
+
+  if (editingId) {
+    const idx = trades.findIndex(t => t.id === editingId);
+    if (idx !== -1) trades[idx] = item;
+  } else {
+    trades.push(item);
+  }
+
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(trades));
+  } catch (e) {
+    alert("端末の保存容量上限に達しました。不要な古い記録を削除してください。");
+    return;
+  }
+
+  resetForm();
+  renderAll();
+}
+
+function editTrade(id) {
+  const t = trades.find(x => x.id === id);
+  if (!t) return;
+  editingId = t.id;
+  document.getElementById("pair").value = t.pair;
+  setSide(t.side);
+  setStatus(t.status || "CLOSED");
+  document.getElementById("units").value = t.units || 10000;
+  document.getElementById("entry-date").value = t.entryDate || selectedDateStr;
+  document.getElementById("entry-time").value = t.entryTime || "00:00";
+  document.getElementById("entry-price").value = t.entryPrice || "";
+  document.getElementById("exit-date").value = t.exitDate || t.entryDate || selectedDateStr;
+  document.getElementById("exit-time").value = t.exitTime || "00:00";
+  document.getElementById("exit-price").value = t.exitPrice || "";
+  document.getElementById("conv-rate").value = t.convRate || "";
+  document.getElementById("pips").value = t.pips || "";
+  document.getElementById("pnl-jpy").value = t.pnlJpy || "";
+  document.getElementById("memo").value = t.memo || "";
+
+  // 既存1枚形式(t.image)との後方互換維持
+  applyImage("entry", t.entryImage || t.image || "");
+  applyImage("exit", t.exitImage || "");
+
+  onPairOrPriceChange();
+  document.getElementById("form-title").textContent = `✏️ トレード編集中`;
+  document.getElementById("save-btn").textContent = "変更を保存";
+  document.getElementById("cancel-btn").style.display = "block";
+  window.scrollTo({ top: document.getElementById("form-title").offsetTop - 10, behavior: "smooth" });
+}
+
+function deleteTrade(id) {
+  if (!confirm("このトレード記録を削除しますか？")) return;
+  trades = trades.filter(t => t.id !== id);
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(trades));
+  if (editingId === id) resetForm();
+  renderAll();
+}
+
+function resetForm() {
+  editingId = null;
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2, "0");
+  const mm = String(now.getMinutes()).padStart(2, "0");
+  setSide("BUY");
+  setStatus("CLOSED");
+  document.getElementById("entry-date").value = selectedDateStr;
+  document.getElementById("entry-time").value = `${hh}:${mm}`;
+  document.getElementById("entry-price").value = "";
+  document.getElementById("exit-date").value = selectedDateStr;
+  document.getElementById("exit-time").value = `${hh}:${mm}`;
+  document.getElementById("exit-price").value = "";
+  document.getElementById("pips").value = "";
+  document.getElementById("pnl-jpy").value = "";
+  document.getElementById("memo").value = "";
+  clearImage("entry");
+  clearImage("exit");
+  onPairOrPriceChange();
+  document.getElementById("form-title").textContent = `📝 トレード記録（${selectedDateStr}）`;
+  document.getElementById("save-btn").textContent = "この内容で保存";
+  document.getElementById("cancel-btn").style.display = "none";
+}
+
+function selectDay(dateStr) {
+  selectedDateStr = dateStr;
+  if (!editingId) {
+    document.getElementById("entry-date").value = dateStr;
+    document.getElementById("exit-date").value = dateStr;
+    document.getElementById("form-title").textContent = `📝 トレード記録（${dateStr}）`;
+  }
+  renderAll();
+}
+
+function getRefDate(t, basis) {
+  if (basis === "entry") return t.entryDate;
+  return t.status === "CLOSED" ? (t.exitDate || t.entryDate) : t.entryDate;
+}
+
+function renderAll() {
+  const basis = document.getElementById("basis-mode").value;
+  document.getElementById("month-label").textContent = `${viewYear}年${viewMonth + 1}月`;
+
+  const ymPrefix = `${viewYear}-${String(viewMonth + 1).padStart(2, "0")}`;
+  const monthClosed = trades.filter(t => t.status === "CLOSED" && getRefDate(t, basis).startsWith(ymPrefix));
+
+  const totalPnl = monthClosed.reduce((s, t) => s + (Number(t.pnlJpy) || 0), 0);
+  const totalPips = monthClosed.reduce((s, t) => s + (Number(t.pips) || 0), 0);
+  const wins = monthClosed.filter(t => (Number(t.pnlJpy) || 0) > 0).length;
+  const winRate = monthClosed.length > 0 ? Math.round((wins / monthClosed.length) * 100) : 0;
+
+  const pnlEl = document.getElementById("sum-pnl");
+  pnlEl.textContent = `${totalPnl >= 0 ? "+" : ""}${totalPnl.toLocaleString()}円`;
+  pnlEl.className = `sum-val ${totalPnl > 0 ? "plus" : (totalPnl < 0 ? "minus" : "")}`;
+
+  const pipsEl = document.getElementById("sum-pips");
+  pipsEl.textContent = `${totalPips >= 0 ? "+" : ""}${totalPips.toFixed(1)}`;
+  pipsEl.className = `sum-val ${totalPips > 0 ? "plus" : (totalPips < 0 ? "minus" : "")}`;
+
+  document.getElementById("sum-win").textContent = `${winRate}% (${wins}/${monthClosed.length})`;
+
+  const daysContainer = document.getElementById("cal-days");
+  daysContainer.innerHTML = "";
+  const firstDow = new Date(viewYear, viewMonth, 1).getDay();
+  const lastDay = new Date(viewYear, viewMonth + 1, 0).getDate();
+  const todayStr = formatDate(new Date());
+
+  for (let i = 0; i < firstDow; i++) {
+    const empty = document.createElement("div");
+    empty.className = "day-cell empty";
+    daysContainer.appendChild(empty);
+  }
+
+  for (let d = 1; d <= lastDay; d++) {
+    const dStr = `${ymPrefix}-${String(d).padStart(2, "0")}`;
+    const dayTrades = trades.filter(t => getRefDate(t, basis) === dStr);
+    const closedDay = dayTrades.filter(t => t.status === "CLOSED");
+    const dayPnl = closedDay.reduce((s, t) => s + (Number(t.pnlJpy) || 0), 0);
+    const dayPips = closedDay.reduce((s, t) => s + (Number(t.pips) || 0), 0);
+
+    const cell = document.createElement("div");
+    cell.className = `day-cell${dStr === selectedDateStr ? " selected" : ""}${dStr === todayStr ? " today" : ""}`;
+    cell.onclick = () => selectDay(dStr);
+
+    let pnlHtml = "";
+    if (closedDay.length > 0) {
+      const cls = dayPnl > 0 ? "plus" : (dayPnl < 0 ? "minus" : "");
+      pnlHtml = `<div class="day-pnl ${cls}">${dayPnl >= 0 ? "+" : ""}${dayPnl.toLocaleString()}</div>
+                 <div class="day-pips">${dayPips >= 0 ? "+" : ""}${dayPips.toFixed(1)}p</div>`;
+    } else if (dayTrades.length > 0) {
+      pnlHtml = `<div class="day-pips" style="color:#fbbf24;">保有${dayTrades.length}</div>`;
+    }
+
+    cell.innerHTML = `<div class="day-num">${d}</div><div>${pnlHtml}</div>`;
+    daysContainer.appendChild(cell);
+  }
+
+  document.getElementById("list-title").textContent = `📋 ${selectedDateStr} のトレード（${basis === "exit" ? "決済日基準" : "エントリー日基準"}）`;
+  const listEl = document.getElementById("trade-list");
+  const dayList = trades.filter(t => getRefDate(t, basis) === selectedDateStr);
+
+  if (dayList.length === 0) {
+    listEl.innerHTML = `<div style="font-size:12px; color:#94a3b8; text-align:center; padding:12px;">この日の記録はありません</div>`;
+    return;
+  }
+
+  listEl.innerHTML = dayList.map(t => {
+    const sideBadge = t.side === "BUY"
+      ? `<span class="badge badge-buy">買い</span>`
+      : `<span class="badge badge-sell">売り</span>`;
+    const stBadge = t.status === "OPEN" ? `<span class="badge badge-open">保有中</span>` : "";
+    const pnl = Number(t.pnlJpy) || 0;
+    const pips = Number(t.pips) || 0;
+    const pnlDisp = t.status === "CLOSED"
+      ? `<span class="${pnl >= 0 ? "plus" : "minus"}" style="font-weight:bold;">${pnl >= 0 ? "+" : ""}${pnl.toLocaleString()}円 (${pips >= 0 ? "+" : ""}${pips.toFixed(1)}p)</span>`
+      : `<span style="color:#fbbf24; font-weight:bold;">保有中</span>`;
+
+    const eImg = t.entryImage || t.image || "";
+    const xImg = t.exitImage || "";
+    let imgsHtml = "";
+    if (eImg || xImg) {
+      imgsHtml = `<div class="trade-imgs">`;
+      if (eImg) {
+        imgsHtml += `<div class="trade-img-card"><div class="trade-img-cap">エントリー時</div><img src="${eImg}" onclick="openModal(this.src)"></div>`;
+      }
+      if (xImg) {
+        imgsHtml += `<div class="trade-img-card"><div class="trade-img-cap">決済時</div><img src="${xImg}" onclick="openModal(this.src)"></div>`;
+      }
+      imgsHtml += `</div>`;
+    }
+
+    return `
+      <div class="trade-item">
+        <div class="trade-top">
+          <div>${sideBadge}${stBadge}<b>${t.pair}</b> <span style="font-size:11px; color:#94a3b8;">(${Number(t.units || 0).toLocaleString()}通貨)</span></div>
+          <div>${pnlDisp}</div>
+        </div>
+        <div class="trade-meta">
+          IN: ${t.entryDate} ${t.entryTime} @ ${t.entryPrice || "-"}<br>
+          ${t.status === "CLOSED" ? `OUT: ${t.exitDate} ${t.exitTime} @ ${t.exitPrice || "-"}<br>` : ""}
+          ${t.memo ? `メモ: ${t.memo.replace(/</g, "&lt;")}` : ""}
+        </div>
+        ${imgsHtml}
+        <div class="item-btns">
+          <button type="button" class="mini-btn" onclick="editTrade('${t.id}')">編集</button>
+          <button type="button" class="mini-btn del" onclick="deleteTrade('${t.id}')">削除</button>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+</script>
 </body>
 </html>

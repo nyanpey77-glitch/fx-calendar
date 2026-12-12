@@ -12,7 +12,38 @@
     margin: 0; padding: 10px;
     font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Meiryo", sans-serif;
     background: #0f172a; color: #f8fafc;
+    overflow-x: hidden;
   }
+
+  /* ページ切替インジケーター（スワイプ・タップ両対応） */
+  .page-tabs {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+    background: #1e293b; border: 1px solid #334155;
+    border-radius: 10px; padding: 4px; margin-bottom: 10px;
+  }
+  .page-tab {
+    height: 34px; border: none; border-radius: 8px;
+    background: transparent; color: #94a3b8;
+    font-size: 13px; font-weight: bold; cursor: pointer;
+  }
+  .page-tab.active {
+    background: #2563eb; color: #ffffff;
+  }
+
+  .swipe-viewport {
+    width: 100%;
+    overflow: hidden;
+  }
+  .swipe-track {
+    display: flex;
+    width: 200%;
+    transition: transform 0.28s cubic-bezier(0.25, 0.8, 0.25, 1);
+  }
+  .swipe-page {
+    width: 50%;
+    flex-shrink: 0;
+  }
+
   .card {
     background: #1e293b; border: 1px solid #334155;
     border-radius: 12px; padding: 12px; margin-bottom: 10px;
@@ -81,12 +112,11 @@
   .row { display: flex; gap: 8px; margin-bottom: 8px; }
   .col { flex: 1; min-width: 0; }
   label { display: block; font-size: 11px; color: #94a3b8; margin-bottom: 3px; }
-  input, select, textarea {
+  input, select {
     width: 100%; height: 38px; padding: 0 8px;
     background: #1e293b; color: #f8fafc;
     border: 1px solid #475569; border-radius: 8px; font-size: 14px;
   }
-  textarea { height: 56px; padding: 8px; resize: vertical; }
   .seg-group { display: flex; gap: 6px; }
   .seg-btn {
     flex: 1; height: 38px; background: #1e293b; color: #94a3b8;
@@ -167,189 +197,197 @@
 </head>
 <body>
 
-<div class="card">
-  <div class="header-row">
-    <div class="month-nav">
-      <button class="nav-btn" onclick="changeMonth(-1)">‹</button>
-      <div class="month-title" id="month-label">2026年12月</div>
-      <button class="nav-btn" onclick="changeMonth(1)">›</button>
-    </div>
-    <select id="basis-mode" class="basis-select" onchange="renderAll()">
-      <option value="exit">決済日基準</option>
-      <option value="entry">エントリー日基準</option>
-    </select>
-  </div>
-
-  <div class="summary-grid">
-    <div class="sum-box">
-      <div class="sum-lbl">月間損益</div>
-      <div class="sum-val" id="sum-pnl">0円</div>
-    </div>
-    <div class="sum-box">
-      <div class="sum-lbl">獲得pips</div>
-      <div class="sum-val" id="sum-pips">0.0</div>
-    </div>
-    <div class="sum-box">
-      <div class="sum-lbl">勝率 (勝/戦)</div>
-      <div class="sum-val" id="sum-win">0% (0/0)</div>
-    </div>
-  </div>
-
-  <div class="cal-grid">
-    <div class="dow sun">日</div><div class="dow">月</div><div class="dow">火</div>
-    <div class="dow">水</div><div class="dow">木</div><div class="dow">金</div><div class="dow sat">土</div>
-  </div>
-  <div class="cal-grid" id="cal-days"></div>
+<div class="page-tabs">
+  <button type="button" id="tab-page-0" class="page-tab active" onclick="goToPage(0)">📅 カレンダー</button>
+  <button type="button" id="tab-page-1" class="page-tab" onclick="goToPage(1)">📝 トレード記録</button>
 </div>
 
-<div class="card">
-  <div class="sec-title">
-    <span id="form-title">📝 トレード記録（2026-12-09）</span>
-  </div>
+<div class="swipe-viewport" id="swipe-viewport">
+  <div class="swipe-track" id="swipe-track">
 
-  <div class="row">
-    <div class="col">
-      <label>通貨ペア</label>
-      <select id="pair" onchange="onPairOrPriceChange()">
-        <option value="USD/JPY">USD/JPY</option>
-        <option value="EUR/GBP">EUR/GBP</option>
-        <option value="EUR/JPY">EUR/JPY</option>
-        <option value="EUR/USD">EUR/USD</option>
-        <option value="GBP/JPY">GBP/JPY</option>
-        <option value="GBP/USD">GBP/USD</option>
-        <option value="AUD/JPY">AUD/JPY</option>
-        <option value="AUD/USD">AUD/USD</option>
-        <option value="EUR/AUD">EUR/AUD</option>
-        <option value="GBP/AUD">GBP/AUD</option>
-      </select>
-    </div>
-    <div class="col">
-      <label>売買</label>
-      <div class="seg-group">
-        <button type="button" id="btn-buy" class="seg-btn active-buy" onclick="setSide('BUY')">買い</button>
-        <button type="button" id="btn-sell" class="seg-btn" onclick="setSide('SELL')">売り</button>
-      </div>
-    </div>
-  </div>
-
-  <div class="row">
-    <div class="col">
-      <label>取引数量（通貨）</label>
-      <input type="number" id="units" value="10000" inputmode="numeric" oninput="recalcPnl()">
-      <div class="lot-presets">
-        <button type="button" class="preset-btn" onclick="setUnits(1000)">1千</button>
-        <button type="button" class="preset-btn" onclick="setUnits(10000)">1万</button>
-        <button type="button" class="preset-btn" onclick="setUnits(100000)">10万</button>
-      </div>
-    </div>
-    <div class="col">
-      <label>ステータス</label>
-      <div class="seg-group">
-        <button type="button" id="btn-closed" class="seg-btn active-status" onclick="setStatus('CLOSED')">決済済</button>
-        <button type="button" id="btn-open" class="seg-btn" onclick="setStatus('OPEN')">保有中</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- エントリーブロック -->
-  <div class="sub-box">
-    <div class="sub-box-title">📥 エントリー</div>
-    <div class="row">
-      <div class="col">
-        <label>エントリー日</label>
-        <input type="date" id="entry-date">
-      </div>
-      <div class="col">
-        <label>時刻</label>
-        <input type="time" id="entry-time">
-      </div>
-    </div>
-    <div class="row" style="margin-bottom:0;">
-      <div class="col">
-        <label>約定価格</label>
-        <input type="number" step="any" id="entry-price" placeholder="例: 160.055" inputmode="decimal" oninput="recalcPnl()">
-      </div>
-    </div>
-
-    <!-- エントリー約定価格の下：画像選択のみ -->
-    <div class="img-slot" id="slot-entry">
-      <div class="img-slot-head">
-        <span class="img-slot-label">📷 エントリーチャート画像</span>
-        <div class="img-actions">
-          <button type="button" class="mini-btn" onclick="document.getElementById('file-entry').click()">画像選択</button>
-          <button type="button" class="mini-btn del" id="del-entry" style="display:none;" onclick="clearImage('entry')">削除</button>
+    <!-- 1ページ目：カレンダー ＆ 選択日のトレード一覧 -->
+    <div class="swipe-page">
+      <div class="card">
+        <div class="header-row">
+          <div class="month-nav">
+            <button class="nav-btn" onclick="changeMonth(-1)">‹</button>
+            <div class="month-title" id="month-label">2026年12月</div>
+            <button class="nav-btn" onclick="changeMonth(1)">›</button>
+          </div>
+          <select id="basis-mode" class="basis-select" onchange="renderAll()">
+            <option value="exit">決済日基準</option>
+            <option value="entry">エントリー日基準</option>
+          </select>
         </div>
-      </div>
-      <input type="file" id="file-entry" accept="image/*" style="display:none;" onchange="handleFile(event, 'entry')">
-      <img id="prev-entry" class="img-preview" onclick="openModal(this.src)">
-    </div>
-  </div>
 
-  <!-- 決済ブロック -->
-  <div class="sub-box" id="exit-block">
-    <div class="sub-box-title exit">📤 決済</div>
-    <div class="row">
-      <div class="col">
-        <label>決済日</label>
-        <input type="date" id="exit-date">
-      </div>
-      <div class="col">
-        <label>時刻</label>
-        <input type="time" id="exit-time">
-      </div>
-    </div>
-    <div class="row">
-      <div class="col">
-        <label>決済価格</label>
-        <input type="number" step="any" id="exit-price" placeholder="例: 161.453" inputmode="decimal" oninput="recalcPnl()">
-      </div>
-      <div class="col" id="conv-rate-col" style="display:none;">
-        <label id="conv-rate-lbl">決済通貨/JPYレート</label>
-        <input type="number" step="any" id="conv-rate" placeholder="例: 160.00" inputmode="decimal" oninput="recalcPnl()">
-      </div>
-    </div>
-
-    <!-- 決済価格の下：画像選択のみ -->
-    <div class="img-slot" id="slot-exit">
-      <div class="img-slot-head">
-        <span class="img-slot-label">📷 決済チャート画像</span>
-        <div class="img-actions">
-          <button type="button" class="mini-btn" onclick="document.getElementById('file-exit').click()">画像選択</button>
-          <button type="button" class="mini-btn del" id="del-exit" style="display:none;" onclick="clearImage('exit')">削除</button>
+        <div class="summary-grid">
+          <div class="sum-box">
+            <div class="sum-lbl">月間損益</div>
+            <div class="sum-val" id="sum-pnl">0円</div>
+          </div>
+          <div class="sum-box">
+            <div class="sum-lbl">獲得pips</div>
+            <div class="sum-val" id="sum-pips">0.0</div>
+          </div>
+          <div class="sum-box">
+            <div class="sum-lbl">勝率 (勝/戦)</div>
+            <div class="sum-val" id="sum-win">0% (0/0)</div>
+          </div>
         </div>
+
+        <div class="cal-grid">
+          <div class="dow sun">日</div><div class="dow">月</div><div class="dow">火</div>
+          <div class="dow">水</div><div class="dow">木</div><div class="dow">金</div><div class="dow sat">土</div>
+        </div>
+        <div class="cal-grid" id="cal-days"></div>
       </div>
-      <input type="file" id="file-exit" accept="image/*" style="display:none;" onchange="handleFile(event, 'exit')">
-      <img id="prev-exit" class="img-preview" onclick="openModal(this.src)">
+
+      <div class="card">
+        <div class="sec-title">
+          <span id="list-title">📋 選択日のトレード一覧</span>
+        </div>
+        <div id="trade-list"></div>
+      </div>
     </div>
 
-    <div class="row" style="margin-top:8px; margin-bottom:0;">
-      <div class="col">
-        <label>獲得pips（自動/手動可）</label>
-        <input type="number" step="any" id="pips" placeholder="0.0" inputmode="decimal">
-      </div>
-      <div class="col">
-        <label>損益（円・自動/手動可）</label>
-        <input type="number" step="1" id="pnl-jpy" placeholder="0" inputmode="numeric">
+    <!-- 2ページ目：トレード記録（右スワイプで表示・メモ欄削除） -->
+    <div class="swipe-page">
+      <div class="card">
+        <div class="sec-title">
+          <span id="form-title">📝 トレード記録（2026-12-12）</span>
+        </div>
+
+        <div class="row">
+          <div class="col">
+            <label>通貨ペア</label>
+            <select id="pair" onchange="onPairOrPriceChange()">
+              <option value="USD/JPY">USD/JPY</option>
+              <option value="EUR/GBP">EUR/GBP</option>
+              <option value="EUR/JPY">EUR/JPY</option>
+              <option value="EUR/USD">EUR/USD</option>
+              <option value="GBP/JPY">GBP/JPY</option>
+              <option value="GBP/USD">GBP/USD</option>
+              <option value="AUD/JPY">AUD/JPY</option>
+              <option value="AUD/USD">AUD/USD</option>
+              <option value="EUR/AUD">EUR/AUD</option>
+              <option value="GBP/AUD">GBP/AUD</option>
+            </select>
+          </div>
+          <div class="col">
+            <label>売買</label>
+            <div class="seg-group">
+              <button type="button" id="btn-buy" class="seg-btn active-buy" onclick="setSide('BUY')">買い</button>
+              <button type="button" id="btn-sell" class="seg-btn" onclick="setSide('SELL')">売り</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="col">
+            <label>取引数量（通貨）</label>
+            <input type="number" id="units" value="10000" inputmode="numeric" oninput="recalcPnl()">
+            <div class="lot-presets">
+              <button type="button" class="preset-btn" onclick="setUnits(1000)">1千</button>
+              <button type="button" class="preset-btn" onclick="setUnits(10000)">1万</button>
+              <button type="button" class="preset-btn" onclick="setUnits(100000)">10万</button>
+            </div>
+          </div>
+          <div class="col">
+            <label>ステータス</label>
+            <div class="seg-group">
+              <button type="button" id="btn-closed" class="seg-btn active-status" onclick="setStatus('CLOSED')">決済済</button>
+              <button type="button" id="btn-open" class="seg-btn" onclick="setStatus('OPEN')">保有中</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- エントリーブロック -->
+        <div class="sub-box">
+          <div class="sub-box-title">📥 エントリー</div>
+          <div class="row">
+            <div class="col">
+              <label>エントリー日</label>
+              <input type="date" id="entry-date">
+            </div>
+            <div class="col">
+              <label>時刻</label>
+              <input type="time" id="entry-time">
+            </div>
+          </div>
+          <div class="row" style="margin-bottom:0;">
+            <div class="col">
+              <label>約定価格</label>
+              <input type="number" step="any" id="entry-price" placeholder="例: 160.055" inputmode="decimal" oninput="recalcPnl()">
+            </div>
+          </div>
+
+          <div class="img-slot" id="slot-entry">
+            <div class="img-slot-head">
+              <span class="img-slot-label">📷 エントリーチャート画像</span>
+              <div class="img-actions">
+                <button type="button" class="mini-btn" onclick="document.getElementById('file-entry').click()">画像選択</button>
+                <button type="button" class="mini-btn del" id="del-entry" style="display:none;" onclick="clearImage('entry')">削除</button>
+              </div>
+            </div>
+            <input type="file" id="file-entry" accept="image/*" style="display:none;" onchange="handleFile(event, 'entry')">
+            <img id="prev-entry" class="img-preview" onclick="openModal(this.src)">
+          </div>
+        </div>
+
+        <!-- 決済ブロック -->
+        <div class="sub-box" id="exit-block">
+          <div class="sub-box-title exit">📤 決済</div>
+          <div class="row">
+            <div class="col">
+              <label>決済日</label>
+              <input type="date" id="exit-date">
+            </div>
+            <div class="col">
+              <label>時刻</label>
+              <input type="time" id="exit-time">
+            </div>
+          </div>
+          <div class="row">
+            <div class="col">
+              <label>決済価格</label>
+              <input type="number" step="any" id="exit-price" placeholder="例: 161.453" inputmode="decimal" oninput="recalcPnl()">
+            </div>
+            <div class="col" id="conv-rate-col" style="display:none;">
+              <label id="conv-rate-lbl">決済通貨/JPYレート</label>
+              <input type="number" step="any" id="conv-rate" placeholder="例: 160.00" inputmode="decimal" oninput="recalcPnl()">
+            </div>
+          </div>
+
+          <div class="img-slot" id="slot-exit">
+            <div class="img-slot-head">
+              <span class="img-slot-label">📷 決済チャート画像</span>
+              <div class="img-actions">
+                <button type="button" class="mini-btn" onclick="document.getElementById('file-exit').click()">画像選択</button>
+                <button type="button" class="mini-btn del" id="del-exit" style="display:none;" onclick="clearImage('exit')">削除</button>
+              </div>
+            </div>
+            <input type="file" id="file-exit" accept="image/*" style="display:none;" onchange="handleFile(event, 'exit')">
+            <img id="prev-exit" class="img-preview" onclick="openModal(this.src)">
+          </div>
+
+          <div class="row" style="margin-top:8px; margin-bottom:0;">
+            <div class="col">
+              <label>獲得pips（自動/手動可）</label>
+              <input type="number" step="any" id="pips" placeholder="0.0" inputmode="decimal">
+            </div>
+            <div class="col">
+              <label>損益（円・自動/手動可）</label>
+              <input type="number" step="1" id="pnl-jpy" placeholder="0" inputmode="numeric">
+            </div>
+          </div>
+        </div>
+
+        <button type="button" class="save-btn" id="save-btn" onclick="saveTrade()">この内容で保存</button>
+        <button type="button" class="cancel-btn" id="cancel-btn" onclick="resetForm()">編集をキャンセル</button>
       </div>
     </div>
-  </div>
 
-  <div class="row">
-    <div class="col">
-      <label>メモ（根拠・振り返り）</label>
-      <textarea id="memo" placeholder="200MA上向き、50%反発など"></textarea>
-    </div>
   </div>
-
-  <button type="button" class="save-btn" id="save-btn" onclick="saveTrade()">この内容で保存</button>
-  <button type="button" class="cancel-btn" id="cancel-btn" onclick="resetForm()">編集をキャンセル</button>
-</div>
-
-<div class="card">
-  <div class="sec-title">
-    <span id="list-title">📋 選択日のトレード一覧</span>
-  </div>
-  <div id="trade-list"></div>
 </div>
 
 <div id="img-modal" onclick="this.style.display='none'">
@@ -362,11 +400,45 @@ let trades = [];
 let viewYear, viewMonth;
 let selectedDateStr = "";
 let editingId = null;
+let currentPage = 0;
 
 let currentSide = "BUY";
 let currentStatus = "CLOSED";
 let entryImgData = "";
 let exitImgData = "";
+
+function goToPage(pageIdx) {
+  currentPage = pageIdx;
+  const track = document.getElementById("swipe-track");
+  track.style.transform = pageIdx === 0 ? "translateX(0%)" : "translateX(-50%)";
+  document.getElementById("tab-page-0").className = pageIdx === 0 ? "page-tab active" : "page-tab";
+  document.getElementById("tab-page-1").className = pageIdx === 1 ? "page-tab active" : "page-tab";
+}
+
+function setupSwipe() {
+  const viewport = document.getElementById("swipe-viewport");
+  let startX = 0;
+  let startY = 0;
+
+  viewport.addEventListener("touchstart", e => {
+    if (e.touches.length !== 1) return;
+    startX = e.touches[0].clientX;
+    startY = e.touches[0].clientY;
+  }, { passive: true });
+
+  viewport.addEventListener("touchend", e => {
+    if (e.changedTouches.length !== 1) return;
+    const dx = e.changedTouches[0].clientX - startX;
+    const dy = e.changedTouches[0].clientY - startY;
+    if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+      if (dx > 0 && currentPage === 0) {
+        goToPage(1); // 右スワイプで2ページ目へ
+      } else if (dx < 0 && currentPage === 1) {
+        goToPage(0); // 左スワイプで1ページ目へ戻る
+      }
+    }
+  }, { passive: true });
+}
 
 function formatDate(d) {
   const y = d.getFullYear();
@@ -385,6 +457,7 @@ window.addEventListener("DOMContentLoaded", () => {
   viewYear = now.getFullYear();
   viewMonth = now.getMonth();
   selectedDateStr = formatDate(now);
+  setupSwipe();
   resetForm();
   renderAll();
 });
@@ -526,7 +599,6 @@ function saveTrade() {
   const convRate = document.getElementById("conv-rate").value;
   const pips = currentStatus === "CLOSED" ? (parseFloat(document.getElementById("pips").value) || 0) : 0;
   const pnlJpy = currentStatus === "CLOSED" ? (parseFloat(document.getElementById("pnl-jpy").value) || 0) : 0;
-  const memo = document.getElementById("memo").value.trim();
 
   const item = {
     id: editingId || String(Date.now()),
@@ -543,7 +615,6 @@ function saveTrade() {
     convRate,
     pips,
     pnlJpy,
-    memo,
     entryImage: entryImgData,
     exitImage: exitImgData
   };
@@ -564,6 +635,7 @@ function saveTrade() {
 
   resetForm();
   renderAll();
+  goToPage(0);
 }
 
 function editTrade(id) {
@@ -583,7 +655,6 @@ function editTrade(id) {
   document.getElementById("conv-rate").value = t.convRate || "";
   document.getElementById("pips").value = t.pips || "";
   document.getElementById("pnl-jpy").value = t.pnlJpy || "";
-  document.getElementById("memo").value = t.memo || "";
 
   applyImage("entry", t.entryImage || t.image || "");
   applyImage("exit", t.exitImage || "");
@@ -592,7 +663,8 @@ function editTrade(id) {
   document.getElementById("form-title").textContent = `✏️ トレード編集中`;
   document.getElementById("save-btn").textContent = "変更を保存";
   document.getElementById("cancel-btn").style.display = "block";
-  window.scrollTo({ top: document.getElementById("form-title").offsetTop - 10, behavior: "smooth" });
+  goToPage(1);
+  window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 function deleteTrade(id) {
@@ -618,7 +690,6 @@ function resetForm() {
   document.getElementById("exit-price").value = "";
   document.getElementById("pips").value = "";
   document.getElementById("pnl-jpy").value = "";
-  document.getElementById("memo").value = "";
   clearImage("entry");
   clearImage("exit");
   onPairOrPriceChange();
@@ -742,8 +813,7 @@ function renderAll() {
         </div>
         <div class="trade-meta">
           IN: ${t.entryDate} ${t.entryTime} @ ${t.entryPrice || "-"}<br>
-          ${t.status === "CLOSED" ? `OUT: ${t.exitDate} ${t.exitTime} @ ${t.exitPrice || "-"}<br>` : ""}
-          ${t.memo ? `メモ: ${t.memo.replace(/</g, "&lt;")}` : ""}
+          ${t.status === "CLOSED" ? `OUT: ${t.exitDate} ${t.exitTime} @ ${t.exitPrice || "-"}` : ""}
         </div>
         ${imgsHtml}
         <div class="item-btns">

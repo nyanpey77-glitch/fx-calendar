@@ -101,31 +101,24 @@
     border: none; border-radius: 6px; font-size: 11px; cursor: pointer;
   }
 
-  /* 画像貼り付けエリア（エントリー・決済それぞれ専用） */
+  /* 画像選択エリア（エントリー・決済それぞれ専用） */
   .img-slot {
     margin-top: 8px; padding: 8px;
     background: #1e293b; border: 1px dashed #475569; border-radius: 8px;
   }
   .img-slot-head {
-    display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 6px;
+    display: flex; justify-content: space-between; align-items: center; gap: 6px;
   }
   .img-slot-label { font-size: 11px; color: #cbd5e1; font-weight: bold; }
   .img-actions { display: flex; gap: 6px; }
   .mini-btn {
-    height: 28px; padding: 0 8px; font-size: 11px; font-weight: bold;
+    height: 28px; padding: 0 10px; font-size: 11px; font-weight: bold;
     background: #334155; color: #f8fafc; border: none; border-radius: 6px; cursor: pointer;
   }
   .mini-btn.del { background: #7f1d1d; color: #fecaca; }
-  .paste-box {
-    width: 100%; min-height: 36px; padding: 6px 8px;
-    background: #0f172a; border: 1px solid #334155; border-radius: 6px;
-    font-size: 11px; color: #94a3b8; text-align: center; cursor: pointer;
-    display: flex; align-items: center; justify-content: center;
-  }
-  .paste-box:focus { outline: none; border-color: #3b82f6; color: #e2e8f0; }
   .img-preview {
     width: 100%; max-height: 180px; object-fit: contain;
-    margin-top: 6px; border-radius: 6px; border: 1px solid #475569;
+    margin-top: 8px; border-radius: 6px; border: 1px solid #475569;
     background: #000; display: none; cursor: zoom-in;
   }
 
@@ -278,7 +271,7 @@
       </div>
     </div>
 
-    <!-- エントリー約定価格の下：画像貼り付け -->
+    <!-- エントリー約定価格の下：画像選択のみ -->
     <div class="img-slot" id="slot-entry">
       <div class="img-slot-head">
         <span class="img-slot-label">📷 エントリーチャート画像</span>
@@ -286,9 +279,6 @@
           <button type="button" class="mini-btn" onclick="document.getElementById('file-entry').click()">画像選択</button>
           <button type="button" class="mini-btn del" id="del-entry" style="display:none;" onclick="clearImage('entry')">削除</button>
         </div>
-      </div>
-      <div class="paste-box" tabindex="0" id="paste-entry" onpaste="handlePaste(event, 'entry')">
-        ここをタップして画像をペースト（Ctrl+V / 長押し貼付）
       </div>
       <input type="file" id="file-entry" accept="image/*" style="display:none;" onchange="handleFile(event, 'entry')">
       <img id="prev-entry" class="img-preview" onclick="openModal(this.src)">
@@ -319,7 +309,7 @@
       </div>
     </div>
 
-    <!-- 決済価格の下：画像貼り付け -->
+    <!-- 決済価格の下：画像選択のみ -->
     <div class="img-slot" id="slot-exit">
       <div class="img-slot-head">
         <span class="img-slot-label">📷 決済チャート画像</span>
@@ -327,9 +317,6 @@
           <button type="button" class="mini-btn" onclick="document.getElementById('file-exit').click()">画像選択</button>
           <button type="button" class="mini-btn del" id="del-exit" style="display:none;" onclick="clearImage('exit')">削除</button>
         </div>
-      </div>
-      <div class="paste-box" tabindex="0" id="paste-exit" onpaste="handlePaste(event, 'exit')">
-        ここをタップして画像をペースト（Ctrl+V / 長押し貼付）
       </div>
       <input type="file" id="file-exit" accept="image/*" style="display:none;" onchange="handleFile(event, 'exit')">
       <img id="prev-exit" class="img-preview" onclick="openModal(this.src)">
@@ -521,18 +508,6 @@ function handleFile(event, slot) {
   compressImage(file, dataUrl => applyImage(slot, dataUrl));
 }
 
-function handlePaste(event, slot) {
-  const items = (event.clipboardData || window.clipboardData).items;
-  for (let i = 0; i < items.length; i++) {
-    if (items[i].type.indexOf("image") !== -1) {
-      event.preventDefault();
-      const blob = items[i].getAsFile();
-      compressImage(blob, dataUrl => applyImage(slot, dataUrl));
-      return;
-    }
-  }
-}
-
 function openModal(src) {
   if (!src) return;
   document.getElementById("modal-img").src = src;
@@ -610,7 +585,6 @@ function editTrade(id) {
   document.getElementById("pnl-jpy").value = t.pnlJpy || "";
   document.getElementById("memo").value = t.memo || "";
 
-  // 既存1枚形式(t.image)との後方互換維持
   applyImage("entry", t.entryImage || t.image || "");
   applyImage("exit", t.exitImage || "");
 

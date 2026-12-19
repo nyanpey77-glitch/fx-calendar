@@ -216,6 +216,7 @@
   #img-modal {
     position: fixed; inset: 0; background: rgba(0,0,0,0.88);
     display: none; align-items: center; justify-content: center; z-index: 9999; padding: 12px;
+    touch-action: pan-y;
   }
   #img-modal img { max-width: 100%; max-height: 92vh; border-radius: 8px; }
 </style>
@@ -355,7 +356,7 @@
               </div>
             </div>
             <input type="file" id="file-entry" accept="image/*" style="display:none;" onchange="handleFile(event, 'entry')">
-            <img id="prev-entry" class="img-preview" onclick="openModal(this.src)">
+            <img id="prev-entry" class="img-preview" onclick="openFormModal('entry')">
           </div>
         </div>
 
@@ -392,7 +393,7 @@
               </div>
             </div>
             <input type="file" id="file-exit" accept="image/*" style="display:none;" onchange="handleFile(event, 'exit')">
-            <img id="prev-exit" class="img-preview" onclick="openModal(this.src)">
+            <img id="prev-exit" class="img-preview" onclick="openFormModal('exit')">
           </div>
 
           <div class="row" style="margin-top:8px; margin-bottom:0;">
@@ -415,7 +416,7 @@
   </div>
 </div>
 
-<div id="img-modal" onclick="this.style.display='none'">
+<div id="img-modal">
   <img id="modal-img" src="">
 </div>
 
@@ -431,6 +432,9 @@ let currentSide = "BUY";
 let currentStatus = "CLOSED";
 let entryImgData = "";
 let exitImgData = "";
+
+let modalImages = [];
+let modalIndex = 0;
 
 function goToPage(pageIdx) {
   currentPage = pageIdx;
@@ -465,6 +469,44 @@ function setupSwipe() {
   }, { passive: true });
 }
 
+function setupModalSwipe() {
+  const modal = document.getElementById("img-modal");
+  let startX = 0;
+  let startY = 0;
+  let didSwipe = false;
+
+  modal.addEventListener("touchstart", e => {
+    if (e.touches.length !== 1) return;
+    startX = e.touches[0].clientX;
+    startY = e.touches[0].clientY;
+    didSwipe = false;
+  }, { passive: true });
+
+  modal.addEventListener("touchend", e => {
+    if (e.changedTouches.length !== 1) return;
+    const dx = e.changedTouches[0].clientX - startX;
+    const dy = e.changedTouches[0].clientY - startY;
+    if (modalImages.length > 1 && Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+      didSwipe = true;
+      if (dx < 0 && modalIndex < modalImages.length - 1) {
+        modalIndex++;
+        document.getElementById("modal-img").src = modalImages[modalIndex];
+      } else if (dx > 0 && modalIndex > 0) {
+        modalIndex--;
+        document.getElementById("modal-img").src = modalImages[modalIndex];
+      }
+    }
+  }, { passive: true });
+
+  modal.addEventListener("click", () => {
+    if (didSwipe) {
+      didSwipe = false;
+      return;
+    }
+    modal.style.display = "none";
+  });
+}
+
 function formatDate(d) {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
@@ -489,6 +531,7 @@ window.addEventListener("DOMContentLoaded", () => {
   viewMonth = now.getMonth();
   selectedDateStr = formatDate(now);
   setupSwipe();
+  setupModalSwipe();
   resetForm();
   renderAll();
 });
@@ -632,10 +675,39 @@ function handleFile(event, slot) {
   compressImage(file, dataUrl => applyImage(slot, dataUrl));
 }
 
-function openModal(src) {
-  if (!src) return;
-  document.getElementById("modal-img").src = src;
+function openModal(images, startIndex = 0) {
+  const list = Array.isArray(images) ? images.filter(Boolean) : (images ? [images] : []);
+  if (list.length === 0) return;
+  modalImages = list;
+  modalIndex = Math.max(0, Math.min(startIndex, list.length - 1));
+  document.getElementById("modal-img").src = modalImages[modalIndex];
   document.getElementById("img-modal").style.display = "flex";
+}
+
+function openTradeModal(id, slot) {
+  const t = trades.find(x => x.id === id);
+  if (!t) return;
+  const eImg = t.entryImage || t.image || "";
+  const xImg = t.exitImage || "";
+  const list = [];
+  let startIdx = 0;
+  if (eImg) list.push(eImg);
+  if (xImg) {
+    if (slot === "exit") startIdx = list.length;
+    list.push(xImg);
+  }
+  openModal(list, startIdx);
+}
+
+function openFormModal(slot) {
+  const list = [];
+  let startIdx = 0;
+  if (entryImgData) list.push(entryImgData);
+  if (exitImgData) {
+    if (slot === "exit") startIdx = list.length;
+    list.push(exitImgData);
+  }
+  openModal(list, startIdx);
 }
 
 function saveTrade() {
@@ -848,10 +920,10 @@ function renderAll() {
     if (eImg || xImg) {
       imgsHtml = `<div class="trade-imgs">`;
       if (eImg) {
-        imgsHtml += `<div class="trade-img-card"><div class="trade-img-cap">エントリー時</div><img src="${eImg}" onclick="openModal(this.src)"></div>`;
+        imgsHtml += `<div class="trade-img-card"><div class="trade-img-cap">エントリー時</div><img src="${eImg}" onclick="openTradeModal('${t.id}', 'entry')"></div>`;
       }
       if (xImg) {
-        imgsHtml += `<div class="trade-img-card"><div class="trade-img-cap">決済時</div><img src="${xImg}" onclick="openModal(this.src)"></div>`;
+        imgsHtml += `<div class="trade-img-card"><div class="trade-img-cap">決済時</div><img src="${xImg}" onclick="openTradeModal('${t.id}', 'exit')"></div>`;
       }
       imgsHtml += `</div>`;
     }

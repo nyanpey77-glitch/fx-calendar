@@ -236,12 +236,35 @@
     padding: 7px 4px; border-bottom: 1px solid #1e293b; text-align: right;
   }
 
+  /* 画像拡大モーダル（ピンチ・ダブルタップ拡大・ドラッグ対応） */
   #img-modal {
-    position: fixed; inset: 0; background: rgba(0,0,0,0.88);
+    position: fixed; inset: 0; background: rgba(0,0,0,0.92);
     display: none; align-items: center; justify-content: center; z-index: 9999; padding: 12px;
-    touch-action: pan-y;
+    overflow: hidden;
+    touch-action: none;
   }
-  #img-modal img { max-width: 100%; max-height: 92vh; border-radius: 8px; }
+  #img-modal img {
+    max-width: 100%; max-height: 92vh; border-radius: 8px;
+    transform-origin: center center;
+    will-change: transform;
+    user-select: none; -webkit-user-drag: none;
+  }
+  .modal-close-btn {
+    position: fixed; top: 14px; right: 14px; z-index: 10000;
+    width: 38px; height: 38px; border-radius: 50%;
+    border: 1px solid rgba(255,255,255,0.35);
+    background: rgba(15,23,42,0.75); color: #fff;
+    font-size: 20px; font-weight: bold; line-height: 1;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+  }
+  .modal-zoom-hint {
+    position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+    z-index: 10000; pointer-events: none;
+    background: rgba(15,23,42,0.72); color: #e2e8f0;
+    font-size: 11px; padding: 4px 10px; border-radius: 999px;
+    white-space: nowrap;
+  }
 </style>
 </head>
 <body>
@@ -489,11 +512,18 @@
 </div>
 
 <div id="img-modal">
+  <button type="button" class="modal-close-btn" id="modal-close-btn" aria-label="閉じる">×</button>
   <img id="modal-img" src="">
+  <div class="modal-zoom-hint" id="modal-zoom-hint">ピンチ / ダブルタップで拡大</div>
 </div>
 
 <script>
-const STORAGE_KEY = "fx_calendar_trades_v2";
+const LEGACY_STORAGE_KEY = "fx_calendar_trades_v2";
+const IDB_NAME = "fx_calendar_db";
+const IDB_STORE = "trades";
+const IDB_VERSION = 1;
+
+let db = null;
 let trades = [];
 let viewYear, viewMonth;
 let selectedDateStr = "";
@@ -509,6 +539,77 @@ let exitImgData = "";
 
 let modalImages = [];
 let modalIndex = 0;
+let modalScale = 1;
+let modalTx = 0;
+let modalTy = 0;
+
+/* ====== IndexedDB ヘルパー ====== */
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(IDB_NAME, IDB_VERSION);
+    req.onupgradeneeded = e => {
+      const database = e.target.result;
+      if (!database.objectStoreNames.contains(IDB_STORE)) {
+        database.createObjectStore(IDB_STORE, { keyPath: "id" });
+      }
+    };
+    req.onsuccess = e => resolve(e.target.result);
+    req.onerror = e => reject(e.target.error);
+  });
+}
+
+function dbGetAllTrades() {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, "readonly");
+    const store = tx.objectStore(IDB_STORE);
+    const req = store.getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function dbPutTrade(item) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, "readwrite");
+    const store = tx.objectStore(IDB_STORE);
+    const req = store.put(item);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function dbDeleteTrade(id) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, "readwrite");
+    const store = tx.objectStore(IDB_STORE);
+    const req = store.delete(id);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function initStorageAndLoad() {
+  db = await openDB();
+  let list = await dbGetAllTrades();
+
+  // 既存の localStorage データがあれば初回のみ自動で IndexedDB へ移行
+  const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
+  if (list.length === 0 && legacyRaw) {
+    try {
+      const legacyList = JSON.parse(legacyRaw);
+      if (Array.isArray(legacyList) && legacyList.length > 0) {
+        for (const item of legacyList) {
+          if (item && item.id) {
+            await dbPutTrade(item);
+          }
+        }
+        list = await dbGetAllTrades();
+      }
+    } catch (e) {}
+  }
+
+  trades = list;
+}
 
 function goToPage(pageIdx) {
   currentPage = pageIdx;
@@ -544,42 +645,146 @@ function setupSwipe() {
   }, { passive: true });
 }
 
+function applyModalTransform() {
+  const img = document.getElementById("modal-img");
+  img.style.transform = `translate3d(${modalTx}px, ${modalTy}px, 0) scale(${modalScale})`;
+}
+
+function resetModalZoom() {
+  modalScale = 1;
+  modalTx = 0;
+  modalTy = 0;
+  applyModalTransform();
+}
+
+function getTouchDist(t1, t2) {
+  const dx = t1.clientX - t2.clientX;
+  const dy = t1.clientY - t2.clientY;
+  return Math.hypot(dx, dy);
+}
+
 function setupModalSwipe() {
   const modal = document.getElementById("img-modal");
-  let startX = 0;
-  let startY = 0;
-  let didSwipe = false;
+  const img = document.getElementById("modal-img");
+  const closeBtn = document.getElementById("modal-close-btn");
+
+  let startX = 0, startY = 0;
+  let startTx = 0, startTy = 0;
+  let pinchStartDist = 0, pinchStartScale = 1;
+  let isPinching = false;
+  let moved = false;
+  let lastTapTime = 0;
+
+  closeBtn.addEventListener("click", e => {
+    e.stopPropagation();
+    modal.style.display = "none";
+    resetModalZoom();
+  });
 
   modal.addEventListener("touchstart", e => {
-    if (e.touches.length !== 1) return;
-    startX = e.touches[0].clientX;
-    startY = e.touches[0].clientY;
-    didSwipe = false;
-  }, { passive: true });
+    if (e.target === closeBtn) return;
+    moved = false;
+
+    if (e.touches.length === 2) {
+      isPinching = true;
+      pinchStartDist = getTouchDist(e.touches[0], e.touches[1]);
+      pinchStartScale = modalScale;
+      return;
+    }
+
+    if (e.touches.length === 1) {
+      isPinching = false;
+      startX = e.touches[0].clientX;
+      startY = e.touches[0].clientY;
+      startTx = modalTx;
+      startTy = modalTy;
+    }
+  }, { passive: false });
+
+  modal.addEventListener("touchmove", e => {
+    if (e.target === closeBtn) return;
+    e.preventDefault();
+
+    if (e.touches.length === 2) {
+      isPinching = true;
+      moved = true;
+      const dist = getTouchDist(e.touches[0], e.touches[1]);
+      if (pinchStartDist > 0) {
+        modalScale = Math.max(1, Math.min(4, pinchStartScale * (dist / pinchStartDist)));
+        if (modalScale === 1) { modalTx = 0; modalTy = 0; }
+        applyModalTransform();
+      }
+      return;
+    }
+
+    if (e.touches.length === 1 && !isPinching) {
+      const dx = e.touches[0].clientX - startX;
+      const dy = e.touches[0].clientY - startY;
+      if (Math.abs(dx) > 6 || Math.abs(dy) > 6) moved = true;
+
+      if (modalScale > 1.01) {
+        modalTx = startTx + dx;
+        modalTy = startTy + dy;
+        applyModalTransform();
+      }
+    }
+  }, { passive: false });
 
   modal.addEventListener("touchend", e => {
+    if (e.target === closeBtn) return;
+
+    if (isPinching) {
+      if (e.touches.length < 2) {
+        isPinching = false;
+        if (modalScale <= 1.05) resetModalZoom();
+      }
+      return;
+    }
+
     if (e.changedTouches.length !== 1) return;
     const dx = e.changedTouches[0].clientX - startX;
     const dy = e.changedTouches[0].clientY - startY;
-    if (modalImages.length > 1 && Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2) {
-      didSwipe = true;
+
+    // 等倍のときだけ左右スワイプで画像切替
+    if (modalScale <= 1.01 && modalImages.length > 1 && Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.2) {
       if (dx < 0 && modalIndex < modalImages.length - 1) {
         modalIndex++;
-        document.getElementById("modal-img").src = modalImages[modalIndex];
+        img.src = modalImages[modalIndex];
+        resetModalZoom();
       } else if (dx > 0 && modalIndex > 0) {
         modalIndex--;
-        document.getElementById("modal-img").src = modalImages[modalIndex];
+        img.src = modalImages[modalIndex];
+        resetModalZoom();
+      }
+      return;
+    }
+
+    // ダブルタップで拡大/解除
+    if (!moved) {
+      const now = Date.now();
+      if (now - lastTapTime < 280) {
+        if (modalScale > 1.1) {
+          resetModalZoom();
+        } else {
+          modalScale = 2.5;
+          modalTx = 0;
+          modalTy = 0;
+          applyModalTransform();
+        }
+        lastTapTime = 0;
+      } else {
+        lastTapTime = now;
+        if (e.target === modal && modalScale <= 1.01) {
+          setTimeout(() => {
+            if (lastTapTime !== 0 && Date.now() - lastTapTime >= 270) {
+              modal.style.display = "none";
+              resetModalZoom();
+            }
+          }, 290);
+        }
       }
     }
   }, { passive: true });
-
-  modal.addEventListener("click", () => {
-    if (didSwipe) {
-      didSwipe = false;
-      return;
-    }
-    modal.style.display = "none";
-  });
 }
 
 function formatDate(d) {
@@ -589,18 +794,13 @@ function formatDate(d) {
   return `${y}-${m}-${day}`;
 }
 
-window.addEventListener("DOMContentLoaded", () => {
+window.addEventListener("DOMContentLoaded", async () => {
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("./sw.js").then(() => {
       checkSharedImage();
     }).catch(() => {});
   }
 
-  try {
-    trades = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-  } catch (e) {
-    trades = [];
-  }
   const now = new Date();
   viewYear = now.getFullYear();
   viewMonth = now.getMonth();
@@ -608,6 +808,16 @@ window.addEventListener("DOMContentLoaded", () => {
   setupSwipe();
   setupModalSwipe();
   resetForm();
+
+  try {
+    await initStorageAndLoad();
+  } catch (e) {
+    try {
+      trades = JSON.parse(localStorage.getItem(LEGACY_STORAGE_KEY) || "[]");
+    } catch (err) {
+      trades = [];
+    }
+  }
   renderAll();
 });
 
@@ -715,12 +925,13 @@ function recalcPnl() {
   }
 }
 
+/* ★ 高画質設定：拡大時のチャート文字やローソク足をクッキリ表示（maxW: 1600 / quality: 0.85） */
 function compressImage(fileOrBlob, callback) {
   const reader = new FileReader();
   reader.onload = e => {
     const img = new Image();
     img.onload = () => {
-      const maxW = 1100;
+      const maxW = 1600;
       let w = img.width;
       let h = img.height;
       if (w > maxW) {
@@ -731,8 +942,10 @@ function compressImage(fileOrBlob, callback) {
       canvas.width = w;
       canvas.height = h;
       const ctx = canvas.getContext("2d");
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
       ctx.drawImage(img, 0, 0, w, h);
-      callback(canvas.toDataURL("image/jpeg", 0.78));
+      callback(canvas.toDataURL("image/jpeg", 0.85));
     };
     img.src = e.target.result;
   };
@@ -772,6 +985,7 @@ function openModal(images, startIndex = 0) {
   modalImages = list;
   modalIndex = Math.max(0, Math.min(startIndex, list.length - 1));
   document.getElementById("modal-img").src = modalImages[modalIndex];
+  resetModalZoom();
   document.getElementById("img-modal").style.display = "flex";
 }
 
@@ -801,7 +1015,7 @@ function openFormModal(slot) {
   openModal(list, startIdx);
 }
 
-function saveTrade() {
+async function saveTrade() {
   const pair = document.getElementById("pair").value;
   const units = parseFloat(document.getElementById("units").value) || 0;
   const entryDate = document.getElementById("entry-date").value || selectedDateStr;
@@ -833,18 +1047,18 @@ function saveTrade() {
     exitImage: exitImgData
   };
 
+  try {
+    await dbPutTrade(item);
+  } catch (e) {
+    alert("データの保存に失敗しました。端末の空き容量を確認してください。");
+    return;
+  }
+
   if (editingId) {
     const idx = trades.findIndex(t => t.id === editingId);
     if (idx !== -1) trades[idx] = item;
   } else {
     trades.push(item);
-  }
-
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(trades));
-  } catch (e) {
-    alert("端末の保存容量上限に達しました。不要な古い記録を削除してください。");
-    return;
   }
 
   resetForm();
@@ -881,10 +1095,15 @@ function editTrade(id) {
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
-function deleteTrade(id) {
+async function deleteTrade(id) {
   if (!confirm("このトレード記録を削除しますか？")) return;
+  try {
+    await dbDeleteTrade(id);
+  } catch (e) {
+    alert("削除に失敗しました。");
+    return;
+  }
   trades = trades.filter(t => t.id !== id);
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(trades));
   if (editingId === id) resetForm();
   renderAll();
 }

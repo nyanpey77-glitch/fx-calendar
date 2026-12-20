@@ -185,6 +185,12 @@
     width: 100%; height: 44px; background: #16a34a; color: #fff;
     border: none; border-radius: 10px; font-size: 15px; font-weight: bold; cursor: pointer;
   }
+  .copy-btn {
+    width: 100%; height: 40px; margin-top: 10px;
+    background: #2563eb; color: #fff;
+    border: none; border-radius: 8px;
+    font-size: 13px; font-weight: bold; cursor: pointer;
+  }
   .cancel-btn {
     width: 100%; height: 36px; background: #475569; color: #fff;
     border: none; border-radius: 8px; font-size: 13px; margin-top: 6px; cursor: pointer; display: none;
@@ -464,6 +470,8 @@
             <div class="sum-val" id="rep-pf">-</div>
           </div>
         </div>
+
+        <button type="button" class="copy-btn" id="copy-report-btn" onclick="copyReportForGemini()">📋 分析用レポートをコピー</button>
       </div>
 
       <div class="card">
@@ -492,6 +500,7 @@ let selectedDateStr = "";
 let editingId = null;
 let currentPage = 0;
 let reportMode = "month"; // "month" | "year"
+let lastReportText = "";
 
 let currentSide = "BUY";
 let currentStatus = "CLOSED";
@@ -918,14 +927,47 @@ function getRefDate(t, basis) {
   return t.status === "CLOSED" ? (t.exitDate || t.entryDate) : t.entryDate;
 }
 
+function copyReportForGemini() {
+  if (!lastReportText) return;
+  const btn = document.getElementById("copy-report-btn");
+  const onDone = () => {
+    btn.textContent = "✅ コピーしました（Geminiに貼り付け）";
+    btn.style.background = "#16a34a";
+    setTimeout(() => {
+      btn.textContent = "📋 分析用レポートをコピー";
+      btn.style.background = "#2563eb";
+    }, 2000);
+  };
+
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(lastReportText).then(onDone).catch(() => fallbackCopy(lastReportText, onDone));
+  } else {
+    fallbackCopy(lastReportText, onDone);
+  }
+}
+
+function fallbackCopy(text, onDone) {
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.style.position = "fixed";
+  ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.focus();
+  ta.select();
+  try { document.execCommand("copy"); } catch (e) {}
+  document.body.removeChild(ta);
+  onDone();
+}
+
 function renderReport() {
   const basis = document.getElementById("basis-mode").value;
+  const basisLabel = basis === "exit" ? "決済日基準" : "エントリー日基準";
   const prefix = reportMode === "year"
     ? `${viewYear}-`
     : `${viewYear}-${String(viewMonth + 1).padStart(2, "0")}`;
+  const titleLabel = reportMode === "year" ? `${viewYear}年` : `${viewYear}年${viewMonth + 1}月`;
 
-  document.getElementById("report-period-label").textContent =
-    reportMode === "year" ? `${viewYear}年` : `${viewYear}年${viewMonth + 1}月`;
+  document.getElementById("report-period-label").textContent = titleLabel;
 
   const list = trades
     .filter(t => t.status === "CLOSED" && getRefDate(t, basis).startsWith(prefix))
@@ -985,8 +1027,36 @@ function renderReport() {
     </table>`;
   }
 
+  // Gemini貼り付け用テキストを生成
+  const lines = [
+    `以下のFXトレード成績（${titleLabel} / ${basisLabel}）を分析し、良かった点・改善点・今後の課題を教えてください。`,
+    ``,
+    `【全体サマリー】`,
+    `・合計損益: ${totalPnl >= 0 ? "+" : ""}${totalPnl.toLocaleString()}円`,
+    `・獲得pips: ${totalPips >= 0 ? "+" : ""}${totalPips.toFixed(1)}p`,
+    `・勝率: ${winRate}%（${wins}勝 / ${losses}敗 / 計${list.length}戦）`,
+    `・PF: ${pfText}`,
+    ``,
+    `【通貨ペア別成績】`
+  ];
+  if (pairEntries.length === 0) {
+    lines.push(`なし`);
+  } else {
+    pairEntries.forEach(([pair, st]) => {
+      const wr = Math.round((st.wins / st.count) * 100);
+      lines.push(`・${pair}: ${st.wins}/${st.count} (${wr}%) / ${st.pips >= 0 ? "+" : ""}${st.pips.toFixed(1)}p / ${st.pnl >= 0 ? "+" : ""}${st.pnl.toLocaleString()}円`);
+    });
+  }
+  lines.push(``, `【トレード結果一覧（${list.length}件）】`);
+  list.forEach(t => {
+    const sideStr = t.side === "BUY" ? "買い" : "売り";
+    const pnl = Number(t.pnlJpy) || 0;
+    const pips = Number(t.pips) || 0;
+    lines.push(`・${t.pair} ${sideStr} (${Number(t.units || 0).toLocaleString()}通貨) | ${pnl >= 0 ? "+" : ""}${pnl.toLocaleString()}円 (${pips >= 0 ? "+" : ""}${pips.toFixed(1)}p) | IN: ${t.entryDate} ${t.entryTime} @ ${t.entryPrice || "-"} -> OUT: ${t.exitDate} ${t.exitTime} @ ${t.exitPrice || "-"}`);
+  });
+  lastReportText = lines.join("\n");
+
   // トレード結果一覧
-  const titleLabel = reportMode === "year" ? `${viewYear}年` : `${viewYear}年${viewMonth + 1}月`;
   document.getElementById("rep-trades-title").textContent = `📋 ${titleLabel} トレード結果（${list.length}件）`;
   const repTradeListEl = document.getElementById("rep-trade-list");
   if (list.length === 0) {

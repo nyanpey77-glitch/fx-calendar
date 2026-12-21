@@ -81,8 +81,12 @@
     background: #0f172a; border: 1px solid #334155; border-radius: 8px;
     padding: 8px 6px; text-align: center; min-width: 0;
   }
+  .sum-box.full {
+    grid-column: span 2;
+  }
   .sum-lbl { font-size: 11px; color: #94a3b8; margin-bottom: 2px; }
-  .sum-val { font-size: 15px; font-weight: bold; }
+  .sum-val { font-size: 15px; font-weight: bold; line-height: 1.3; }
+  .sum-sub { font-size: 10px; color: #94a3b8; margin-top: 2px; }
   .plus { color: #38bdf8; }
   .minus { color: #f87171; }
   .cal-grid {
@@ -223,7 +227,7 @@
   }
   .item-btns { display: flex; gap: 6px; margin-top: 8px; justify-content: flex-end; }
 
-  /* レポート用テーブル */
+  /* レポート用テーブル・グラフ */
   .rep-table {
     width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 4px;
   }
@@ -234,6 +238,33 @@
   .rep-table th:first-child, .rep-table td:first-child { text-align: left; }
   .rep-table td {
     padding: 7px 4px; border-bottom: 1px solid #1e293b; text-align: right;
+  }
+
+  .capital-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin-top: 10px; padding: 8px 10px;
+    background: #0f172a; border: 1px solid #334155; border-radius: 8px;
+  }
+  .capital-row label { margin: 0; font-size: 11px; color: #cbd5e1; white-space: nowrap; }
+  .capital-row input { width: 130px; height: 32px; font-size: 13px; text-align: right; }
+
+  .chart-card {
+    background: #0f172a; border: 1px solid #334155;
+    border-radius: 10px; padding: 10px 8px 6px 8px; margin-bottom: 10px;
+  }
+  .chart-title {
+    font-size: 12px; font-weight: bold; color: #e2e8f0;
+    margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center;
+  }
+  .chart-legend {
+    display: flex; gap: 8px; flex-wrap: wrap; font-size: 10px; color: #94a3b8;
+    margin-bottom: 4px;
+  }
+  .legend-dot {
+    display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 3px;
+  }
+  .chart-svg {
+    width: 100%; height: auto; display: block;
   }
 
   /* 画像拡大モーダル（ピンチ・ダブルタップ拡大・ドラッグ対応） */
@@ -460,7 +491,7 @@
       </div>
     </div>
 
-    <!-- 3ページ目：月ごと・年ごと トレード結果レポート -->
+    <!-- 3ページ目：月ごと・年ごと・全期間 トレード詳細分析レポート -->
     <div class="swipe-page">
       <div class="card">
         <div class="header-row">
@@ -469,32 +500,63 @@
             <div class="month-title" id="report-period-label">2026年12月</div>
             <button class="nav-btn" onclick="changeReportPeriod(1)">›</button>
           </div>
-          <div class="seg-group" style="width:136px;">
-            <button type="button" id="rep-mode-month" class="seg-btn active-status" style="height:34px; font-size:12px;" onclick="setReportMode('month')">月ごと</button>
-            <button type="button" id="rep-mode-year" class="seg-btn" style="height:34px; font-size:12px;" onclick="setReportMode('year')">年ごと</button>
+          <div class="seg-group" style="width:162px;">
+            <button type="button" id="rep-mode-month" class="seg-btn active-status" style="height:34px; font-size:11px; padding:0 4px;" onclick="setReportMode('month')">月</button>
+            <button type="button" id="rep-mode-year" class="seg-btn" style="height:34px; font-size:11px; padding:0 4px;" onclick="setReportMode('year')">年</button>
+            <button type="button" id="rep-mode-all" class="seg-btn" style="height:34px; font-size:11px; padding:0 4px;" onclick="setReportMode('all')">全期間</button>
           </div>
         </div>
 
+        <div class="capital-row">
+          <label for="initial-capital">初期資金（DD%計算用・円）</label>
+          <input type="number" id="initial-capital" value="1000000" step="10000" inputmode="numeric" oninput="onInitialCapitalChange()">
+        </div>
+
+        <!-- ①〜⑦ 詳細指標 -->
         <div class="summary-grid cols-4">
           <div class="sum-box">
-            <div class="sum-lbl">合計損益</div>
+            <div class="sum-lbl">① 総損益</div>
             <div class="sum-val" id="rep-pnl">0円</div>
+            <div class="sum-sub" id="rep-pips-sub">0.0 pips</div>
           </div>
           <div class="sum-box">
-            <div class="sum-lbl">獲得pips</div>
-            <div class="sum-val" id="rep-pips">0.0</div>
+            <div class="sum-lbl">② 残高最大ドローダウン</div>
+            <div class="sum-val minus" id="rep-dd">0円</div>
+            <div class="sum-sub" id="rep-dd-pct">0.00%</div>
           </div>
           <div class="sum-box">
-            <div class="sum-lbl">勝率 (勝/負/計)</div>
-            <div class="sum-val" id="rep-win">0% (0/0/0)</div>
-          </div>
-          <div class="sum-box">
-            <div class="sum-lbl">PF (プロフィットファクター)</div>
+            <div class="sum-lbl">③ プロフィットファクター</div>
             <div class="sum-val" id="rep-pf">-</div>
+            <div class="sum-sub" id="rep-gl-sub">利0 / 損0</div>
+          </div>
+          <div class="sum-box">
+            <div class="sum-lbl">④ リカバリーファクター</div>
+            <div class="sum-val" id="rep-rf">-</div>
+            <div class="sum-sub">総損益 ÷ 最大DD</div>
+          </div>
+          <div class="sum-box">
+            <div class="sum-lbl">⑤ 期待利得（1回平均）</div>
+            <div class="sum-val" id="rep-exp">0円</div>
+            <div class="sum-sub" id="rep-exp-pips">0.0 pips</div>
+          </div>
+          <div class="sum-box">
+            <div class="sum-lbl">⑥ 取引数（勝率）</div>
+            <div class="sum-val" id="rep-count">0回</div>
+            <div class="sum-sub" id="rep-win-sub">0勝 0敗 (0%)</div>
+          </div>
+          <div class="sum-box full">
+            <div class="sum-lbl">⑦ 最大連敗数（連敗時の合計金額）</div>
+            <div class="sum-val minus" id="rep-consec-loss">0連敗 (0円)</div>
           </div>
         </div>
 
         <button type="button" class="copy-btn" id="copy-report-btn" onclick="copyReportForGemini()">📋 分析用レポートをコピー</button>
+      </div>
+
+      <!-- 損益・取引グラフ 6種 -->
+      <div class="card">
+        <div class="sec-title"><span>📈 損益グラフ・取引分布</span></div>
+        <div id="rep-graphs"></div>
       </div>
 
       <div class="card">
@@ -519,6 +581,7 @@
 
 <script>
 const LEGACY_STORAGE_KEY = "fx_calendar_trades_v2";
+const CAPITAL_STORAGE_KEY = "fx_calendar_initial_capital";
 const IDB_NAME = "fx_calendar_db";
 const IDB_STORE = "trades";
 const IDB_VERSION = 1;
@@ -529,7 +592,7 @@ let viewYear, viewMonth;
 let selectedDateStr = "";
 let editingId = null;
 let currentPage = 0;
-let reportMode = "month"; // "month" | "year"
+let reportMode = "month"; // "month" | "year" | "all"
 let lastReportText = "";
 
 let currentSide = "BUY";
@@ -592,7 +655,6 @@ async function initStorageAndLoad() {
   db = await openDB();
   let list = await dbGetAllTrades();
 
-  // 既存の localStorage データがあれば初回のみ自動で IndexedDB へ移行
   const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
   if (list.length === 0 && legacyRaw) {
     try {
@@ -609,6 +671,12 @@ async function initStorageAndLoad() {
   }
 
   trades = list;
+}
+
+function onInitialCapitalChange() {
+  const val = document.getElementById("initial-capital").value;
+  try { localStorage.setItem(CAPITAL_STORAGE_KEY, val); } catch (e) {}
+  renderReport();
 }
 
 function goToPage(pageIdx) {
@@ -745,7 +813,6 @@ function setupModalSwipe() {
     const dx = e.changedTouches[0].clientX - startX;
     const dy = e.changedTouches[0].clientY - startY;
 
-    // 等倍のときだけ左右スワイプで画像切替
     if (modalScale <= 1.01 && modalImages.length > 1 && Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.2) {
       if (dx < 0 && modalIndex < modalImages.length - 1) {
         modalIndex++;
@@ -759,7 +826,6 @@ function setupModalSwipe() {
       return;
     }
 
-    // ダブルタップで拡大/解除
     if (!moved) {
       const now = Date.now();
       if (now - lastTapTime < 280) {
@@ -800,6 +866,11 @@ window.addEventListener("DOMContentLoaded", async () => {
       checkSharedImage();
     }).catch(() => {});
   }
+
+  try {
+    const savedCap = localStorage.getItem(CAPITAL_STORAGE_KEY);
+    if (savedCap) document.getElementById("initial-capital").value = savedCap;
+  } catch (e) {}
 
   const now = new Date();
   viewYear = now.getFullYear();
@@ -849,10 +920,12 @@ function setReportMode(mode) {
   reportMode = mode;
   document.getElementById("rep-mode-month").className = mode === "month" ? "seg-btn active-status" : "seg-btn";
   document.getElementById("rep-mode-year").className = mode === "year" ? "seg-btn active-status" : "seg-btn";
+  document.getElementById("rep-mode-all").className = mode === "all" ? "seg-btn active-status" : "seg-btn";
   renderReport();
 }
 
 function changeReportPeriod(delta) {
+  if (reportMode === "all") return;
   if (reportMode === "year") {
     viewYear += delta;
     renderAll();
@@ -1146,6 +1219,11 @@ function getRefDate(t, basis) {
   return t.status === "CLOSED" ? (t.exitDate || t.entryDate) : t.entryDate;
 }
 
+function getRefTime(t, basis) {
+  if (basis === "entry") return t.entryTime || "00:00";
+  return t.status === "CLOSED" ? (t.exitTime || t.entryTime || "00:00") : (t.entryTime || "00:00");
+}
+
 function copyReportForGemini() {
   if (!lastReportText) return;
   const btn = document.getElementById("copy-report-btn");
@@ -1178,44 +1256,290 @@ function fallbackCopy(text, onDone) {
   onDone();
 }
 
+/* ====== SVG 棒グラフ描画ヘルパー ====== */
+function buildSingleBarSvg(labels, values, colorFn, height = 148, labelStep = 1) {
+  const W = 340, H = height;
+  const padL = 32, padR = 6, padT = 10, padB = 22;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+  const maxVal = Math.max(1, ...values);
+  const yTicks = [0, Math.ceil(maxVal / 2), maxVal];
+
+  let svg = `<svg viewBox="0 0 ${W} ${H}" class="chart-svg">`;
+  yTicks.forEach(tv => {
+    const y = padT + plotH - (tv / maxVal) * plotH;
+    svg += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#334155" stroke-width="0.8"/>`;
+    svg += `<text x="${padL - 4}" y="${y + 3}" fill="#94a3b8" font-size="8.5" text-anchor="end">${tv}</text>`;
+  });
+
+  const step = plotW / labels.length;
+  const barW = Math.max(3, step * 0.62);
+  labels.forEach((lbl, i) => {
+    const v = values[i];
+    const bh = (v / maxVal) * plotH;
+    const x = padL + i * step + (step - barW) / 2;
+    const y = padT + plotH - bh;
+    const fill = colorFn(i, v);
+    if (v > 0) {
+      svg += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" fill="${fill}" rx="1.5"/>`;
+    }
+    if (i % labelStep === 0) {
+      svg += `<text x="${(padL + i * step + step / 2).toFixed(1)}" y="${H - 7}" fill="#94a3b8" font-size="8" text-anchor="middle">${lbl}</text>`;
+    }
+  });
+  svg += `</svg>`;
+  return svg;
+}
+
+function buildProfitLossBarSvg(labels, profits, losses, height = 152, labelStep = 1) {
+  const W = 340, H = height;
+  const padL = 46, padR = 6, padT = 10, padB = 22;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+  const maxVal = Math.max(1, ...profits, ...losses);
+  const yTicks = [0, Math.round(maxVal / 2), Math.round(maxVal)];
+
+  const fmtTick = n => n >= 10000 ? `${(n / 10000).toFixed(n % 10000 === 0 ? 0 : 1)}万` : n.toLocaleString();
+
+  let svg = `<svg viewBox="0 0 ${W} ${H}" class="chart-svg">`;
+  yTicks.forEach(tv => {
+    const y = padT + plotH - (tv / maxVal) * plotH;
+    svg += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#334155" stroke-width="0.8"/>`;
+    svg += `<text x="${padL - 4}" y="${y + 3}" fill="#94a3b8" font-size="8.5" text-anchor="end">${fmtTick(tv)}</text>`;
+  });
+
+  const step = plotW / labels.length;
+  const barW = Math.max(2, step * 0.34);
+  labels.forEach((lbl, i) => {
+    const gp = profits[i];
+    const gl = losses[i];
+    const cx = padL + i * step + step / 2;
+    if (gp > 0) {
+      const h = (gp / maxVal) * plotH;
+      svg += `<rect x="${(cx - barW - 0.5).toFixed(1)}" y="${(padT + plotH - h).toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" fill="#60a5fa" rx="1"/>`;
+    }
+    if (gl > 0) {
+      const h = (gl / maxVal) * plotH;
+      svg += `<rect x="${(cx + 0.5).toFixed(1)}" y="${(padT + plotH - h).toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" fill="#c2410c" rx="1"/>`;
+    }
+    if (i % labelStep === 0) {
+      svg += `<text x="${cx.toFixed(1)}" y="${H - 7}" fill="#94a3b8" font-size="8" text-anchor="middle">${lbl}</text>`;
+    }
+  });
+  svg += `</svg>`;
+  return svg;
+}
+
+function getSessionColor(hour) {
+  // アジア(6-13): 黄土 / ヨーロッパ(14-20): 緑 / アメリカ(21-5): 茶赤
+  if (hour >= 6 && hour <= 13) return "#eab308";
+  if (hour >= 14 && hour <= 20) return "#22c55e";
+  return "#b45309";
+}
+
 function renderReport() {
   const basis = document.getElementById("basis-mode").value;
   const basisLabel = basis === "exit" ? "決済日基準" : "エントリー日基準";
-  const prefix = reportMode === "year"
-    ? `${viewYear}-`
-    : `${viewYear}-${String(viewMonth + 1).padStart(2, "0")}`;
-  const titleLabel = reportMode === "year" ? `${viewYear}年` : `${viewYear}年${viewMonth + 1}月`;
+  const initialCapital = Math.max(1, parseFloat(document.getElementById("initial-capital").value) || 1000000);
 
+  let prefix = "";
+  let titleLabel = "";
+  if (reportMode === "all") {
+    titleLabel = "全期間";
+  } else if (reportMode === "year") {
+    prefix = `${viewYear}-`;
+    titleLabel = `${viewYear}年`;
+  } else {
+    prefix = `${viewYear}-${String(viewMonth + 1).padStart(2, "0")}`;
+    titleLabel = `${viewYear}年${viewMonth + 1}月`;
+  }
   document.getElementById("report-period-label").textContent = titleLabel;
 
-  const list = trades
-    .filter(t => t.status === "CLOSED" && getRefDate(t, basis).startsWith(prefix))
-    .sort((a, b) => getRefDate(b, basis).localeCompare(getRefDate(a, basis)));
+  // 時系列順（古い順）に並べてDD・連敗を正確に計算
+  const listAsc = trades
+    .filter(t => t.status === "CLOSED" && (reportMode === "all" || getRefDate(t, basis).startsWith(prefix)))
+    .sort((a, b) => {
+      const ka = `${getRefDate(a, basis)} ${getRefTime(a, basis)} ${a.id}`;
+      const kb = `${getRefDate(b, basis)} ${getRefTime(b, basis)} ${b.id}`;
+      return ka.localeCompare(kb);
+    });
+  const listDesc = [...listAsc].reverse();
 
-  const totalPnl = list.reduce((s, t) => s + (Number(t.pnlJpy) || 0), 0);
-  const totalPips = list.reduce((s, t) => s + (Number(t.pips) || 0), 0);
-  const wins = list.filter(t => (Number(t.pnlJpy) || 0) > 0).length;
-  const losses = list.filter(t => (Number(t.pnlJpy) || 0) < 0).length;
-  const winRate = list.length > 0 ? Math.round((wins / list.length) * 100) : 0;
+  // ①〜⑦ 詳細指標の算出
+  const totalTrades = listAsc.length;
+  const totalPnl = listAsc.reduce((s, t) => s + (Number(t.pnlJpy) || 0), 0);
+  const totalPips = listAsc.reduce((s, t) => s + (Number(t.pips) || 0), 0);
+  const wins = listAsc.filter(t => (Number(t.pnlJpy) || 0) > 0).length;
+  const losses = listAsc.filter(t => (Number(t.pnlJpy) || 0) < 0).length;
+  const winRate = totalTrades > 0 ? Math.round((wins / totalTrades) * 100) : 0;
 
-  const grossProfit = list.reduce((s, t) => s + Math.max(0, Number(t.pnlJpy) || 0), 0);
-  const grossLoss = list.reduce((s, t) => s + Math.abs(Math.min(0, Number(t.pnlJpy) || 0)), 0);
-  const pfText = grossLoss > 0 ? (grossProfit / grossLoss).toFixed(2) : (grossProfit > 0 ? "∞" : "-");
+  const grossProfit = listAsc.reduce((s, t) => s + Math.max(0, Number(t.pnlJpy) || 0), 0);
+  const grossLoss = listAsc.reduce((s, t) => s + Math.abs(Math.min(0, Number(t.pnlJpy) || 0)), 0);
+  const pfVal = grossLoss > 0 ? (grossProfit / grossLoss) : (grossProfit > 0 ? Infinity : 0);
+  const pfText = grossLoss > 0 ? pfVal.toFixed(2) : (grossProfit > 0 ? "∞" : "-");
 
+  // ② 残高最大ドローダウン & ⑦ 最大連敗数（金額）
+  let equity = initialCapital;
+  let peakEquity = initialCapital;
+  let maxDD = 0;
+  let maxDDPct = 0;
+
+  let curLossCount = 0;
+  let curLossSum = 0;
+  let maxConsecLossCount = 0;
+  let maxConsecLossSum = 0;
+
+  listAsc.forEach(t => {
+    const v = Number(t.pnlJpy) || 0;
+    equity += v;
+    if (equity > peakEquity) peakEquity = equity;
+    const dd = peakEquity - equity;
+    const ddPct = peakEquity > 0 ? (dd / peakEquity) * 100 : 0;
+    if (dd > maxDD) {
+      maxDD = dd;
+      maxDDPct = ddPct;
+    }
+
+    if (v < 0) {
+      curLossCount++;
+      curLossSum += v;
+      if (curLossCount > maxConsecLossCount || (curLossCount === maxConsecLossCount && curLossSum < maxConsecLossSum)) {
+        maxConsecLossCount = curLossCount;
+        maxConsecLossSum = curLossSum;
+      }
+    } else if (v > 0) {
+      curLossCount = 0;
+      curLossSum = 0;
+    }
+  });
+
+  // ④ リカバリーファクター
+  const rfText = maxDD > 0 ? (totalPnl / maxDD).toFixed(2) : (totalPnl > 0 ? "∞" : "-");
+
+  // ⑤ 期待利得
+  const expJpy = totalTrades > 0 ? (totalPnl / totalTrades) : 0;
+  const expPips = totalTrades > 0 ? (totalPips / totalTrades) : 0;
+
+  // 画面反映
   const pnlEl = document.getElementById("rep-pnl");
-  pnlEl.textContent = `${totalPnl >= 0 ? "+" : ""}${totalPnl.toLocaleString()}円`;
+  pnlEl.textContent = `${totalPnl >= 0 ? "+" : ""}${Math.round(totalPnl).toLocaleString()}円`;
   pnlEl.className = `sum-val ${totalPnl > 0 ? "plus" : (totalPnl < 0 ? "minus" : "")}`;
+  document.getElementById("rep-pips-sub").textContent = `${totalPips >= 0 ? "+" : ""}${totalPips.toFixed(1)} pips`;
 
-  const pipsEl = document.getElementById("rep-pips");
-  pipsEl.textContent = `${totalPips >= 0 ? "+" : ""}${totalPips.toFixed(1)}`;
-  pipsEl.className = `sum-val ${totalPips > 0 ? "plus" : (totalPips < 0 ? "minus" : "")}`;
+  document.getElementById("rep-dd").textContent = `-${Math.round(maxDD).toLocaleString()}円`;
+  document.getElementById("rep-dd-pct").textContent = `${maxDDPct.toFixed(2)}%`;
 
-  document.getElementById("rep-win").textContent = `${winRate}% (${wins}/${losses}/${list.length})`;
   document.getElementById("rep-pf").textContent = pfText;
+  document.getElementById("rep-gl-sub").textContent = `利+${Math.round(grossProfit).toLocaleString()} / 損-${Math.round(grossLoss).toLocaleString()}`;
+
+  const rfEl = document.getElementById("rep-rf");
+  rfEl.textContent = rfText;
+  rfEl.className = `sum-val ${maxDD > 0 && totalPnl > 0 ? "plus" : (totalPnl < 0 ? "minus" : "")}`;
+
+  const expEl = document.getElementById("rep-exp");
+  expEl.textContent = `${expJpy >= 0 ? "+" : ""}${Math.round(expJpy).toLocaleString()}円`;
+  expEl.className = `sum-val ${expJpy > 0 ? "plus" : (expJpy < 0 ? "minus" : "")}`;
+  document.getElementById("rep-exp-pips").textContent = `${expPips >= 0 ? "+" : ""}${expPips.toFixed(1)} pips`;
+
+  document.getElementById("rep-count").textContent = `${totalTrades}回`;
+  document.getElementById("rep-win-sub").textContent = `${wins}勝 ${losses}敗 (${winRate}%)`;
+
+  document.getElementById("rep-consec-loss").textContent = `${maxConsecLossCount}連敗 (${Math.round(maxConsecLossSum).toLocaleString()}円)`;
+
+  // ====== 時間別・曜日別・月別 集計 ======
+  const hourCount = Array(24).fill(0);
+  const hourProfit = Array(24).fill(0);
+  const hourLoss = Array(24).fill(0);
+
+  const dowCount = Array(7).fill(0); // 0:日 〜 6:土
+  const dowProfit = Array(7).fill(0);
+  const dowLoss = Array(7).fill(0);
+
+  const monCount = Array(12).fill(0); // 0:1月 〜 11:12月
+  const monProfit = Array(12).fill(0);
+  const monLoss = Array(12).fill(0);
+
+  listAsc.forEach(t => {
+    const v = Number(t.pnlJpy) || 0;
+    const refDate = getRefDate(t, basis); // YYYY-MM-DD
+    const refTime = getRefTime(t, basis); // HH:MM
+    const hh = Math.min(23, Math.max(0, parseInt(refTime.split(":")[0], 10) || 0));
+
+    hourCount[hh]++;
+    if (v >= 0) hourProfit[hh] += v; else hourLoss[hh] += Math.abs(v);
+
+    const parts = refDate.split("-").map(Number);
+    if (parts.length === 3) {
+      const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+      const wd = dt.getDay();
+      const mm = parts[1] - 1;
+      if (wd >= 0 && wd <= 6) {
+        dowCount[wd]++;
+        if (v >= 0) dowProfit[wd] += v; else dowLoss[wd] += Math.abs(v);
+      }
+      if (mm >= 0 && mm <= 11) {
+        monCount[mm]++;
+        if (v >= 0) monProfit[mm] += v; else monLoss[mm] += Math.abs(v);
+      }
+    }
+  });
+
+  const hourLabels = Array.from({ length: 24 }, (_, i) => String(i));
+  const dowLabels = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const monLabels = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+  const graphsEl = document.getElementById("rep-graphs");
+  if (totalTrades === 0) {
+    graphsEl.innerHTML = `<div style="font-size:12px; color:#94a3b8; text-align:center; padding:12px;">この期間の決済データがないためグラフは表示されません</div>`;
+  } else {
+    graphsEl.innerHTML = `
+      <div class="chart-card">
+        <div class="chart-title"><span>時間毎の取引（アジア・ヨーロッパ・アメリカ）</span></div>
+        <div class="chart-legend">
+          <span><i class="legend-dot" style="background:#eab308;"></i>アジア(6-13)</span>
+          <span><i class="legend-dot" style="background:#22c55e;"></i>欧州(14-20)</span>
+          <span><i class="legend-dot" style="background:#b45309;"></i>米国(21-5)</span>
+        </div>
+        ${buildSingleBarSvg(hourLabels, hourCount, i => getSessionColor(i), 140, 2)}
+      </div>
+      <div class="chart-card">
+        <div class="chart-title"><span>損益（/時間）</span></div>
+        <div class="chart-legend">
+          <span><i class="legend-dot" style="background:#60a5fa;"></i>総利益</span>
+          <span><i class="legend-dot" style="background:#c2410c;"></i>総損失</span>
+        </div>
+        ${buildProfitLossBarSvg(hourLabels, hourProfit, hourLoss, 144, 2)}
+      </div>
+      <div class="chart-card">
+        <div class="chart-title"><span>週毎の取引（曜日別）</span></div>
+        ${buildSingleBarSvg(dowLabels, dowCount, () => "#4ade80", 136, 1)}
+      </div>
+      <div class="chart-card">
+        <div class="chart-title"><span>損益（/週・曜日別）</span></div>
+        <div class="chart-legend">
+          <span><i class="legend-dot" style="background:#60a5fa;"></i>総利益</span>
+          <span><i class="legend-dot" style="background:#c2410c;"></i>総損失</span>
+        </div>
+        ${buildProfitLossBarSvg(dowLabels, dowProfit, dowLoss, 140, 1)}
+      </div>
+      <div class="chart-card">
+        <div class="chart-title"><span>月毎の取引</span></div>
+        ${buildSingleBarSvg(monLabels, monCount, () => "#38bdf8", 136, 1)}
+      </div>
+      <div class="chart-card" style="margin-bottom:0;">
+        <div class="chart-title"><span>損益（/月）</span></div>
+        <div class="chart-legend">
+          <span><i class="legend-dot" style="background:#60a5fa;"></i>総利益</span>
+          <span><i class="legend-dot" style="background:#c2410c;"></i>総損失</span>
+        </div>
+        ${buildProfitLossBarSvg(monLabels, monProfit, monLoss, 140, 1)}
+      </div>
+    `;
+  }
 
   // 通貨ペア別集計
   const pairMap = {};
-  list.forEach(t => {
+  listAsc.forEach(t => {
     if (!pairMap[t.pair]) pairMap[t.pair] = { count: 0, wins: 0, pips: 0, pnl: 0 };
     const p = pairMap[t.pair];
     const v = Number(t.pnlJpy) || 0;
@@ -1237,7 +1561,7 @@ function renderReport() {
         <td><b>${pair}</b></td>
         <td>${st.wins}/${st.count} (${wr}%)</td>
         <td class="${st.pips > 0 ? "plus" : (st.pips < 0 ? "minus" : "")}">${st.pips >= 0 ? "+" : ""}${st.pips.toFixed(1)}p</td>
-        <td class="${cls}" style="font-weight:bold;">${st.pnl >= 0 ? "+" : ""}${st.pnl.toLocaleString()}円</td>
+        <td class="${cls}" style="font-weight:bold;">${st.pnl >= 0 ? "+" : ""}${Math.round(st.pnl).toLocaleString()}円</td>
       </tr>`;
     }).join("");
     pairListEl.innerHTML = `<table class="rep-table">
@@ -1248,13 +1572,19 @@ function renderReport() {
 
   // Gemini貼り付け用テキストを生成
   const lines = [
-    `以下のFXトレード成績（${titleLabel} / ${basisLabel}）を分析し、良かった点・改善点・今後の課題を教えてください。`,
+    `以下のFXトレード成績（${titleLabel} / ${basisLabel} / 初期資金${initialCapital.toLocaleString()}円）を分析し、良かった点・改善点・今後の課題を教えてください。`,
     ``,
-    `【全体サマリー】`,
-    `・合計損益: ${totalPnl >= 0 ? "+" : ""}${totalPnl.toLocaleString()}円`,
-    `・獲得pips: ${totalPips >= 0 ? "+" : ""}${totalPips.toFixed(1)}p`,
-    `・勝率: ${winRate}%（${wins}勝 / ${losses}敗 / 計${list.length}戦）`,
-    `・PF: ${pfText}`,
+    `【主要パフォーマンス指標】`,
+    `① 総損益: ${totalPnl >= 0 ? "+" : ""}${Math.round(totalPnl).toLocaleString()}円（${totalPips >= 0 ? "+" : ""}${totalPips.toFixed(1)}p）`,
+    `② 残高最大ドローダウン: -${Math.round(maxDD).toLocaleString()}円（${maxDDPct.toFixed(2)}%）`,
+    `③ プロフィットファクター(PF): ${pfText}（総利益+${Math.round(grossProfit).toLocaleString()}円 / 総損失-${Math.round(grossLoss).toLocaleString()}円）`,
+    `④ リカバリーファクター(RF): ${rfText}`,
+    `⑤ 期待利得: ${expJpy >= 0 ? "+" : ""}${Math.round(expJpy).toLocaleString()}円 / 回（${expPips >= 0 ? "+" : ""}${expPips.toFixed(1)}p）`,
+    `⑥ 取引数: ${totalTrades}回（${wins}勝 / ${losses}敗 / 勝率${winRate}%）`,
+    `⑦ 最大連敗数（金額）: ${maxConsecLossCount}連敗（${Math.round(maxConsecLossSum).toLocaleString()}円）`,
+    ``,
+    `【曜日別損益】`,
+    ...dowLabels.map((lbl, i) => `・${lbl}: ${dowCount[i]}回（利益+${Math.round(dowProfit[i]).toLocaleString()}円 / 損失-${Math.round(dowLoss[i]).toLocaleString()}円）`),
     ``,
     `【通貨ペア別成績】`
   ];
@@ -1263,27 +1593,27 @@ function renderReport() {
   } else {
     pairEntries.forEach(([pair, st]) => {
       const wr = Math.round((st.wins / st.count) * 100);
-      lines.push(`・${pair}: ${st.wins}/${st.count} (${wr}%) / ${st.pips >= 0 ? "+" : ""}${st.pips.toFixed(1)}p / ${st.pnl >= 0 ? "+" : ""}${st.pnl.toLocaleString()}円`);
+      lines.push(`・${pair}: ${st.wins}/${st.count} (${wr}%) / ${st.pips >= 0 ? "+" : ""}${st.pips.toFixed(1)}p / ${st.pnl >= 0 ? "+" : ""}${Math.round(st.pnl).toLocaleString()}円`);
     });
   }
-  lines.push(``, `【トレード結果一覧（${list.length}件）】`);
-  list.forEach(t => {
+  lines.push(``, `【トレード結果一覧（${totalTrades}件）】`);
+  listDesc.forEach(t => {
     const sideStr = t.side === "BUY" ? "買い" : "売り";
     const pnl = Number(t.pnlJpy) || 0;
     const pips = Number(t.pips) || 0;
-    lines.push(`・${t.pair} ${sideStr} (${Number(t.units || 0).toLocaleString()}通貨) | ${pnl >= 0 ? "+" : ""}${pnl.toLocaleString()}円 (${pips >= 0 ? "+" : ""}${pips.toFixed(1)}p) | IN: ${t.entryDate} ${t.entryTime} @ ${t.entryPrice || "-"} -> OUT: ${t.exitDate} ${t.exitTime} @ ${t.exitPrice || "-"}`);
+    lines.push(`・${t.pair} ${sideStr} (${Number(t.units || 0).toLocaleString()}通貨) | ${pnl >= 0 ? "+" : ""}${Math.round(pnl).toLocaleString()}円 (${pips >= 0 ? "+" : ""}${pips.toFixed(1)}p) | IN: ${t.entryDate} ${t.entryTime} @ ${t.entryPrice || "-"} -> OUT: ${t.exitDate} ${t.exitTime} @ ${t.exitPrice || "-"}`);
   });
   lastReportText = lines.join("\n");
 
   // トレード結果一覧
-  document.getElementById("rep-trades-title").textContent = `📋 ${titleLabel} トレード結果（${list.length}件）`;
+  document.getElementById("rep-trades-title").textContent = `📋 ${titleLabel} トレード結果（${totalTrades}件）`;
   const repTradeListEl = document.getElementById("rep-trade-list");
-  if (list.length === 0) {
+  if (totalTrades === 0) {
     repTradeListEl.innerHTML = `<div style="font-size:12px; color:#94a3b8; text-align:center; padding:12px;">この期間の決済記録はありません</div>`;
     return;
   }
 
-  repTradeListEl.innerHTML = list.map(t => {
+  repTradeListEl.innerHTML = listDesc.map(t => {
     const sideBadge = t.side === "BUY"
       ? `<span class="badge badge-buy">買い</span>`
       : `<span class="badge badge-sell">売り</span>`;
@@ -1302,7 +1632,7 @@ function renderReport() {
       <div class="trade-item">
         <div class="trade-top">
           <div>${sideBadge}<b>${t.pair}</b> <span style="font-size:11px; color:#94a3b8;">(${Number(t.units || 0).toLocaleString()}通貨)</span></div>
-          <div class="${pnl >= 0 ? "plus" : "minus"}" style="font-weight:bold;">${pnl >= 0 ? "+" : ""}${pnl.toLocaleString()}円 (${pips >= 0 ? "+" : ""}${pips.toFixed(1)}p)</div>
+          <div class="${pnl >= 0 ? "plus" : "minus"}" style="font-weight:bold;">${pnl >= 0 ? "+" : ""}${Math.round(pnl).toLocaleString()}円 (${pips >= 0 ? "+" : ""}${pips.toFixed(1)}p)</div>
         </div>
         <div class="trade-meta">
           IN: ${t.entryDate} ${t.entryTime} @ ${t.entryPrice || "-"}<br>
